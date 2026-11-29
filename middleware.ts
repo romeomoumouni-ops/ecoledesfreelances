@@ -33,13 +33,28 @@ export async function middleware(request: NextRequest) {
     }
   );
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
   const path = request.nextUrl.pathname;
   const isAuthPage = AUTH_PATHS.some((p) => path.startsWith(p));
   const isPublic = isAuthPage || PUBLIC_PATHS.some((p) => path === p || path.startsWith(p + '/'));
+
+  // Vérification du compte ET de l'accès payé EN PARALLÈLE (un seul aller-retour
+  // vers la base au lieu de deux : le middleware tourne près de l'élève, loin de la base).
+  type Access = { active?: boolean } | null;
+  const needsAccess = !isPublic;
+  const [
+    {
+      data: { user },
+    },
+    accessRes,
+  ] = await Promise.all([
+    supabase.auth.getUser(),
+    needsAccess ? supabase.rpc('get_my_access') : Promise.resolve({ data: null }),
+  ]);
+  let access = accessRes.data as Access;
+  // Jeton expiré puis rafraîchi par getUser() pendant l'appel parallèle : on revérifie une fois.
+  if (user && needsAccess && access?.active !== true) {
+    access = (await supabase.rpc('get_my_access')).data as Access;
+  }
 
   // Page publique (page de vente) : accessible sans compte, aucune vérif d'accès.
   if (isPublic && !isAuthPage) {
@@ -88,8 +103,7 @@ export async function middleware(request: NextRequest) {
   // admin), on redirige vers /acces AVANT tout rendu de page — aucune donnée
   // (URLs vidéo signées…) n'est donc calculée ni exposée pour un compte bloqué.
   if (user && !isAuthPage && path !== '/acces') {
-    const { data: access } = await supabase.rpc('get_my_access');
-    const active = (access as { active?: boolean } | null)?.active === true;
+    const active = access?.active === true;
     if (!active) {
       const url = request.nextUrl.clone();
       url.pathname = '/acces';
@@ -99,8 +113,7 @@ export async function middleware(request: NextRequest) {
 
   // Compte redevenu actif : /acces renvoie vers l'application
   if (user && path === '/acces') {
-    const { data: access } = await supabase.rpc('get_my_access');
-    if ((access as { active?: boolean } | null)?.active === true) {
+    if (access?.active === true) {
       const url = request.nextUrl.clone();
       url.pathname = '/tableau-de-bord';
       return NextResponse.redirect(url);
