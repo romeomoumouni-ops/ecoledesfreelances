@@ -19,6 +19,7 @@ import {
   IconWand,
   IconX,
   IconLogout,
+  IconBriefcase,
 } from './Icons';
 
 type MenuItem = { href: string; label: string; Icon: typeof IconBook; accent?: boolean };
@@ -33,6 +34,7 @@ const mainMenu: MenuItem[] = [
   { href: '/super-coach', label: 'Super Coach Roméo', Icon: IconSparkle },
   { href: '/ai-post-maker', label: 'AI Post Maker', Icon: IconWand, accent: true },
   { href: '/communaute', label: 'Communauté', Icon: IconUsers },
+  { href: '/opportunites', label: 'Opportunités de missions hors plateforme', Icon: IconBriefcase },
   // { href: '/coaching', label: 'Coaching avec Roméo', Icon: IconTrend }, // masqué temporairement — décommenter pour le remettre
 ];
 
@@ -90,7 +92,7 @@ export default function Sidebar({
         <span className={accent ? 'text-orange-500' : active ? 'text-ink' : 'text-muted group-hover:text-ink'}>
           <Icon width={19} height={19} />
         </span>
-        <span className="flex-1">{label}</span>
+        <span className="flex-1 leading-snug">{label}</span>
         {accent && (
           <span className="rounded-full bg-orange-100 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide text-orange-700">
             IA
