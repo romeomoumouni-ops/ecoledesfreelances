@@ -1,6 +1,6 @@
 import { createClient as createSupabaseClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { Course, LiveSession, LiveReplay, LeaderRow } from '@/lib/data';
-import { signMedia } from '@/lib/media';
+import { signThumbs } from '@/lib/media';
 
 // Client simple (lecture de contenu public via RLS), créé à la demande pour ne
 // jamais échouer à l'import (ex. build sans variables d'env).
@@ -32,6 +32,8 @@ export type Assignment = {
 
 export async function getCourses(): Promise<Course[]> {
   const { data } = await db().from('courses').select('*').order('sort');
+  // Miniatures légères (redimensionnées) et URLs stables, signées en une passe.
+  const thumbs = await signThumbs((data ?? []).map((c) => c.thumbnail_url));
   return Promise.all(
     (data ?? []).map(async (c) => ({
       id: c.id,
@@ -48,7 +50,7 @@ export async function getCourses(): Promise<Course[]> {
       progress: c.progress === null ? undefined : Number(c.progress),
       tag: c.tag ?? undefined,
       description: c.description,
-      thumbnail_url: await signMedia(c.thumbnail_url),
+      thumbnail_url: c.thumbnail_url ? thumbs.get(c.thumbnail_url) ?? null : null,
     }))
   );
 }

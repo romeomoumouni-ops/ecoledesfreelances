@@ -68,3 +68,52 @@ export async function signMediaMany(
 
   return out;
 }
+
+/**
+ * Miniatures de cours : URL signée ET redimensionnée par Supabase (render/image,
+ * WebP automatique), au lieu des PNG d'origine de ~2 Mo chacun. L'URL est
+ * mémorisée 7 jours (media_url_cache, clé `<chemin>#w<largeur>`) : elle reste
+ * identique d'une visite à l'autre, donc le navigateur la garde en cache.
+ */
+export async function signThumbs(
+  paths: (string | null | undefined)[],
+  width = 800
+): Promise<Map<string, string>> {
+  const out = new Map<string, string>();
+  for (const p of paths) if (p && p.startsWith('http')) out.set(p, p);
+  const wanted = [...new Set(paths.filter((p): p is string => !!p && !p.startsWith('http')))];
+  if (!wanted.length) return out;
+
+  const supabase = createClient();
+  const key = (p: string) => `${p}#w${width}`;
+  const freshUntil = new Date(Date.now() + REFRESH_MARGIN_MS).toISOString();
+  const { data: cached } = await supabase
+    .from('media_url_cache')
+    .select('path, url')
+    .in('path', wanted.map(key))
+    .gt('expires_at', freshUntil);
+  const byKey = new Map((cached ?? []).map((r) => [r.path as string, r.url as string]));
+  for (const p of wanted) {
+    const u = byKey.get(key(p));
+    if (u) out.set(p, u);
+  }
+
+  const toSign = wanted.filter((p) => !out.has(p));
+  if (!toSign.length) return out;
+  const expiresAt = new Date(Date.now() + SIGNED_TTL_SECONDS * 1000).toISOString();
+  const now = new Date().toISOString();
+  const rows: { path: string; url: string; expires_at: string; updated_at: string }[] = [];
+  await Promise.all(
+    toSign.map(async (p) => {
+      const { data } = await supabase.storage
+        .from('course-media')
+        .createSignedUrl(p, SIGNED_TTL_SECONDS, { transform: { width, quality: 70, resize: 'contain' } });
+      if (data?.signedUrl) {
+        out.set(p, data.signedUrl);
+        rows.push({ path: key(p), url: data.signedUrl, expires_at: expiresAt, updated_at: now });
+      }
+    })
+  );
+  if (rows.length) await supabase.from('media_url_cache').upsert(rows, { onConflict: 'path' });
+  return out;
+}

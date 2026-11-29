@@ -103,7 +103,7 @@ export function CourseCard({ course }: { course: Course }) {
       <div className="relative aspect-[16/9] w-full border-b border-line bg-black/[0.03]">
         {course.thumbnail_url ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={course.thumbnail_url} alt="" className="h-full w-full object-cover" />
+          <img src={course.thumbnail_url} alt="" decoding="async" className="h-full w-full object-cover" />
         ) : (
           <span className="absolute inset-0 grid place-items-center text-muted">
             <IconBook width={30} height={30} />
