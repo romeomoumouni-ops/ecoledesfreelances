@@ -134,10 +134,10 @@ async function fromCodeur(pages: number): Promise<Candidate[]> {
 }
 
 const FREELANCER_QUERIES = [
-  'copywriting', 'content writing', 'article writing', 'rédaction',
+  'copywriting', 'content writing', 'article writing', 'rédaction', 'blog writing', 'product description', 'sales copy', 'ghostwriting', 'translation french',
   'wordpress website', 'landing page', 'shopify store', 'site web',
-  'logo design', 'graphic design', 'canva', 'flyer design',
-  'video editing', 'ai video', 'youtube video', 'montage vidéo',
+  'logo design', 'graphic design', 'canva', 'flyer design', 'thumbnail design', 'presentation design', 'instagram post design',
+  'video editing', 'ai video', 'youtube video', 'montage vidéo', 'ugc video', 'reels editing',
   'social media manager', 'instagram content', 'facebook ads', 'email marketing',
 ];
 
@@ -165,7 +165,7 @@ async function fromFreelancer(): Promise<Candidate[]> {
   await pool(FREELANCER_QUERIES, 4, async (q) => {
     try {
       const r = await get(
-        `https://www.freelancer.com/api/projects/0.1/projects/active/?query=${encodeURIComponent(q)}&limit=25&full_description=true&job_details=true&sort_field=time_updated`
+        `https://www.freelancer.com/api/projects/0.1/projects/active/?query=${encodeURIComponent(q)}&limit=40&full_description=true&job_details=true&sort_field=time_updated`
       );
       if (!r.ok) return;
       const projects = ((await r.json())?.result?.projects ?? []) as FlProject[];

@@ -153,9 +153,9 @@ export default function OpportunitesClient({ items, lastUpdate }: { items: Oppor
 
         <div className="flex rounded-lg bg-black/[0.05] p-0.5 text-[13px] font-semibold sm:inline-flex">
           {([
-            ['toutes', 'Toutes les langues'],
-            ['fr', 'En français'],
-            ['en', 'En anglais'],
+            ['toutes', 'Toutes'],
+            ['fr', 'Français'],
+            ['en', 'Anglais'],
           ] as const).map(([k, l]) => (
             <button
               key={k}
