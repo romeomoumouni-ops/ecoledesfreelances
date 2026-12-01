@@ -40,4 +40,5 @@ export type Opportunity = {
   bids_count: number | null;
   published_at: string;
   first_seen_at: string;
+  pinned?: boolean;
 };

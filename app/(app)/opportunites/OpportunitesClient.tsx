@@ -47,13 +47,16 @@ export default function OpportunitesClient({ items, lastUpdate }: { items: Oppor
 
   const filtered = useMemo(() => {
     const words = normalise(q).split(/\s+/).filter(Boolean);
-    return items.filter((o) => {
+    const list = items.filter((o) => {
       if (cat !== 'toutes' && o.category !== cat) return false;
       if (lang !== 'toutes' && o.language !== lang) return false;
       if (!words.length) return true;
       const hay = normalise(`${o.title} ${o.summary ?? ''} ${o.skills.join(' ')}`);
       return words.every((w) => hay.includes(w));
     });
+    // Mission épinglée : en tête de l'onglet de sa catégorie.
+    if (cat === 'toutes') return list;
+    return [...list.filter((o) => o.pinned), ...list.filter((o) => !o.pinned)];
   }, [items, cat, lang, q]);
 
   const nouvelles = items.filter((o) => now - new Date(o.published_at).getTime() < 7 * 24 * H).length;
