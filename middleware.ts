@@ -11,6 +11,7 @@ const PUBLIC_PATHS = ['/paiement', '/support', '/assistance'];
 // La coque de l'appli revérifie de toute façon l'accès à chaque chargement.
 const ACCESS_COOKIE = 'edf_acc';
 const ACCESS_TTL_MS = 10 * 60 * 1000;
+const ROLE_COOKIE = 'edf_role';
 
 async function hmac(data: string): Promise<string | null> {
   const secret = process.env.CHARIOW_GRANT_SECRET;
@@ -115,13 +116,31 @@ export async function middleware(request: NextRequest) {
     return NextResponse.redirect(url);
   }
 
-  // Espace admin réservé aux administrateurs
+  // Espace admin réservé aux administrateurs (rôle mémorisé 10 min, signé)
+  let rememberRole: string | null = null;
   if (user && path.startsWith('/admin')) {
-    const { data: prof } = await supabase
-      .from('profiles')
-      .select('is_admin, is_super_admin')
-      .eq('id', user.id)
-      .maybeSingle();
+    let prof: { is_admin: boolean; is_super_admin: boolean } | null = null;
+    const roleCookie = request.cookies.get(ROLE_COOKIE)?.value;
+    if (roleCookie) {
+      const [id, exp, flags, sig] = roleCookie.split('.');
+      if (id === user.id && Number(exp) > Date.now() && sig && sig === (await hmac(`${id}.${exp}.${flags}`))) {
+        prof = { is_admin: flags.includes('a'), is_super_admin: flags.includes('s') };
+      }
+    }
+    if (!prof) {
+      const { data } = await supabase
+        .from('profiles')
+        .select('is_admin, is_super_admin')
+        .eq('id', user.id)
+        .maybeSingle();
+      prof = data ? { is_admin: !!data.is_admin, is_super_admin: !!data.is_super_admin } : null;
+      if (prof?.is_admin) {
+        const exp = String(Date.now() + ACCESS_TTL_MS);
+        const flags = 'a' + (prof.is_super_admin ? 's' : '');
+        const sig = await hmac(`${user.id}.${exp}.${flags}`);
+        if (sig) rememberRole = `${user.id}.${exp}.${flags}.${sig}`;
+      }
+    }
     if (!prof?.is_admin) {
       const url = request.nextUrl.clone();
       url.pathname = '/tableau-de-bord';
@@ -156,6 +175,15 @@ export async function middleware(request: NextRequest) {
     }
   }
 
+  if (rememberRole) {
+    response.cookies.set(ROLE_COOKIE, rememberRole, {
+      httpOnly: true,
+      secure: true,
+      sameSite: 'lax',
+      path: '/admin',
+      maxAge: ACCESS_TTL_MS / 1000,
+    });
+  }
   if (rememberAccess) {
     response.cookies.set(ACCESS_COOKIE, rememberAccess, {
       httpOnly: true,

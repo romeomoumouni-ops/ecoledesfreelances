@@ -9,13 +9,15 @@ import { createClient } from '@/lib/supabase/server';
 export const dynamic = 'force-dynamic';
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
-  const profile = await getCurrentProfile();
+  // Pastilles calculées DANS la base (avant : on téléchargeait tous les
+  // messages d'élèves, des milliers de lignes, à chaque page admin),
+  // en parallèle de la lecture du profil.
+  const [profile, { data: badges }] = await Promise.all([
+    getCurrentProfile(),
+    createClient().rpc('admin_badges'),
+  ]);
   if (!profile) redirect('/connexion');
   if (!profile.is_admin) redirect('/tableau-de-bord');
-
-  // Pastilles calculées DANS la base (avant : on téléchargeait tous les
-  // messages d'élèves, des milliers de lignes, à chaque page admin).
-  const { data: badges } = await createClient().rpc('admin_badges');
   const b = (badges ?? {}) as { messages?: number; suivi?: number };
   const messagesUnread = b.messages ?? 0;
   const suiviUnread = b.suivi ?? 0;
