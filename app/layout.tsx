@@ -21,6 +21,12 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="fr" className={montserrat.variable}>
+      <head>
+        {/* Connexion à la base ouverte dès le début du chargement (images,
+            fil de la communauté…) : on gagne la mise en route du lien. */}
+        <link rel="preconnect" href={process.env.NEXT_PUBLIC_SUPABASE_URL} crossOrigin="anonymous" />
+        <link rel="dns-prefetch" href={process.env.NEXT_PUBLIC_SUPABASE_URL} />
+      </head>
       <body>{children}</body>
     </html>
   );

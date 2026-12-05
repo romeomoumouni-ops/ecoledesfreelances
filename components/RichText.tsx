@@ -37,11 +37,14 @@ function Anchor({
   onDark: boolean;
   children: React.ReactNode;
 }) {
+  // Lien vers la plateforme elle-même : même onglet, chemin relatif (sinon
+  // l'élève se retrouve dans un nouvel onglet, parfois déconnecté sur mobile).
+  const internal = /^https?:\/\/(www\.)?lecoledesfreelances\.com(\/|$)/i.test(href);
+  if (internal) href = href.replace(/^https?:\/\/(www\.)?lecoledesfreelances\.com/i, '') || '/';
   return (
     <a
       href={href}
-      target="_blank"
-      rel="noopener noreferrer nofollow"
+      {...(internal ? {} : { target: '_blank', rel: 'noopener noreferrer nofollow' })}
       onClick={(e) => e.stopPropagation()}
       className={`break-words font-medium underline underline-offset-2 ${
         onDark ? 'text-white hover:text-white/80' : 'text-blue-600 hover:text-blue-700'

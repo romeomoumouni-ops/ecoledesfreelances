@@ -54,7 +54,7 @@ export default function CoursePlayer({
   const lastExtSave = useRef(0);
   function saveProgress(chapterId: string, seconds: number) {
     const now = Date.now();
-    if (now - lastExtSave.current < 5000 || !Number.isFinite(seconds) || seconds < 0) return;
+    if (now - lastExtSave.current < 15000 || !Number.isFinite(seconds) || seconds < 0) return;
     lastExtSave.current = now;
     void supabase.from('video_progress').upsert(
       { user_id: me.id, chapter_id: chapterId, seconds, updated_at: new Date().toISOString() },
@@ -278,7 +278,9 @@ function VideoPlayer({
     const v = ref.current;
     if (!v) return;
     const now = Date.now();
-    if (now - lastSave.current > 5000) {
+    // Toutes les 15 s (avant 5 s) : moins de requêtes qui concurrencent la
+    // vidéo sur les connexions lentes ; la pause et la sortie enregistrent aussi.
+    if (now - lastSave.current > 15000) {
       lastSave.current = now;
       void save(v.currentTime);
     }

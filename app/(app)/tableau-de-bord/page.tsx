@@ -11,11 +11,12 @@ import GiftSeat, { type GiftStatus } from '@/components/GiftSeat';
 import { createClient } from '@/lib/supabase/server';
 
 export default async function DashboardPage({ searchParams }: { searchParams?: { apercu?: string } }) {
-  const [profile, courses, lives, taskKeys] = await Promise.all([
+  const [profile, courses, lives, taskKeys, { data: giftRaw }] = await Promise.all([
     getCurrentProfile(),
     getCourses(),
     getLiveSessions(),
     getMyTaskKeys(),
+    createClient().rpc('my_gift_status'),
   ]);
 
   const firstName = (profile?.full_name || 'Membre').split(' ')[0];
@@ -24,7 +25,6 @@ export default async function DashboardPage({ searchParams }: { searchParams?: {
   const scoreLabel = score % 1 === 0 ? String(score) : score.toFixed(1);
 
   // Bonus « paiement en une fois » : place à offrir (null = pas éligible)
-  const { data: giftRaw } = await createClient().rpc('my_gift_status');
   let gift = (giftRaw ?? { eligible: false, used: false, invitee_email: null, used_at: null }) as GiftStatus;
   // Aperçu admin : ?apercu=place montre la carte telle qu'un élève « une fois » la voit
   // (le don réel reste refusé par la base pour un compte non éligible).

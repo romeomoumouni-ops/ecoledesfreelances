@@ -136,7 +136,10 @@ export default function Feed({
     const from = p * PAGE_SIZE;
     const { data, count } = await supabase
       .from('community_posts')
-      .select('*, community_likes(count), community_comments(count)', { count: 'exact' })
+      // Mon « j'aime » est récupéré DANS la même requête (un seul aller-retour
+      // vers la base au lieu de deux) : sous-sélection filtrée sur moi.
+      .select('*, community_likes(count), community_comments(count), my_like:community_likes(user_id)', { count: 'exact' })
+      .eq('my_like.user_id', me.id)
       .eq('channel', channel)
       .eq('flagged', false) // les posts signalés (remboursement/révolte) sont masqués
       .order('pinned', { ascending: false }) // épinglés en premier
@@ -144,23 +147,16 @@ export default function Feed({
       .range(from, from + PAGE_SIZE - 1);
     setTotal(count ?? 0);
     const rows = data ?? [];
-    let liked = new Set<string>();
-    const ids = rows.map((r: { id: string }) => r.id);
-    if (ids.length) {
-      const { data: myl } = await supabase
-        .from('community_likes')
-        .select('post_id')
-        .eq('user_id', me.id)
-        .in('post_id', ids);
-      liked = new Set((myl ?? []).map((r: { post_id: string }) => r.post_id));
-    }
     setPosts(
-      rows.map((p: Record<string, unknown> & { id: string }) => ({
-        ...(p as unknown as Post),
-        likeCount: (p.community_likes as { count: number }[])?.[0]?.count ?? 0,
-        commentCount: (p.community_comments as { count: number }[])?.[0]?.count ?? 0,
-        likedByMe: liked.has(p.id),
-      }))
+      rows.map((p: Record<string, unknown> & { id: string }) => {
+        const { my_like, ...rest } = p;
+        return {
+          ...(rest as unknown as Post),
+          likeCount: (p.community_likes as { count: number }[])?.[0]?.count ?? 0,
+          commentCount: (p.community_comments as { count: number }[])?.[0]?.count ?? 0,
+          likedByMe: Array.isArray(my_like) && my_like.length > 0,
+        };
+      })
     );
     setLoading(false);
   }
@@ -857,27 +853,21 @@ function PostComments({ postId, me }: { postId: string; me: FeedUser }) {
     (async () => {
       const { data } = await supabase
         .from('community_comments')
-        .select('id, parent_id, author_name, body, user_id, created_at, community_comment_likes(count)')
+        .select('id, parent_id, author_name, body, user_id, created_at, community_comment_likes(count), my_like:community_comment_likes(user_id)')
+        .eq('my_like.user_id', me.id)
         .eq('post_id', postId)
         .order('created_at', { ascending: true });
       const rows = data ?? [];
-      let liked = new Set<string>();
-      const ids = rows.map((r: { id: string }) => r.id);
-      if (ids.length) {
-        const { data: myl } = await supabase
-          .from('community_comment_likes')
-          .select('comment_id')
-          .eq('user_id', me.id)
-          .in('comment_id', ids);
-        liked = new Set((myl ?? []).map((r: { comment_id: string }) => r.comment_id));
-      }
       if (active) {
         setComments(
-          rows.map((c: Record<string, unknown> & { id: string }) => ({
-            ...(c as unknown as PostComment),
-            likeCount: (c.community_comment_likes as { count: number }[])?.[0]?.count ?? 0,
-            likedByMe: liked.has(c.id),
-          }))
+          rows.map((c: Record<string, unknown> & { id: string }) => {
+            const { my_like, ...rest } = c;
+            return {
+              ...(rest as unknown as PostComment),
+              likeCount: (c.community_comment_likes as { count: number }[])?.[0]?.count ?? 0,
+              likedByMe: Array.isArray(my_like) && my_like.length > 0,
+            };
+          })
         );
         setLoading(false);
       }

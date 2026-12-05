@@ -6,6 +6,7 @@ import { createClient } from '@/lib/supabase/client';
 import { ensureRealtimeAuth } from '@/lib/realtime';
 import { IconBell, IconMegaphone, IconHeart, IconChat } from '@/components/Icons';
 import { EmptyState } from '@/components/UI';
+import RichText from '@/components/RichText';
 
 const supabase = createClient();
 
@@ -105,15 +106,7 @@ export default function NotificationsClient({
     setLoadingMore(false);
   }
 
-  // Tout marquer comme lu dès l'ouverture (annonces + interactions).
-  // IMPORTANT : il faut attendre la promesse — un builder supabase non attendu
-  // n'envoie JAMAIS la requête (c'était le bug de la pastille qui revenait).
-  useEffect(() => {
-    void (async () => {
-      await supabase.rpc('mark_announcements_read');
-      await supabase.rpc('mark_notifications_read');
-    })();
-  }, []);
+  // Le « tout est lu » à l'ouverture est fait côté serveur (page.tsx).
 
   // Temps réel : annonces + interactions personnelles
   useEffect(() => {
@@ -170,7 +163,14 @@ export default function NotificationsClient({
                   <p className="font-bold text-ink">{it.title || 'Annonce'}</p>
                   <span className="shrink-0 text-xs text-muted">{timeAgo(it.created_at)}</span>
                 </div>
-                <p className="mt-1.5 whitespace-pre-line text-sm leading-relaxed text-ink">{it.body}</p>
+                <p className="mt-1.5 whitespace-pre-line break-words text-sm leading-relaxed text-ink">
+                  <RichText text={it.body} />
+                </p>
+                {/Nouveau live/i.test(it.title ?? '') && (
+                  <Link href="/live" className="btn-primary mt-3 inline-flex px-4 py-2 text-sm">
+                    Voir le live
+                  </Link>
+                )}
                 <p className="mt-2 text-xs text-muted">
                   {it.author_name ? `Par ${it.author_name}` : "L'équipe de L'École des Freelances"}
                 </p>

@@ -1,9 +1,38 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { createServerClient } from '@supabase/ssr';
+import { SUPABASE_JWKS } from '@/lib/supabase/jwks';
 
 const AUTH_PATHS = ['/connexion', '/inscription'];
 // Pages publiques accessibles SANS compte (page de vente, assistant d'accès ; /support redirige vers /assistance).
 const PUBLIC_PATHS = ['/paiement', '/support', '/assistance'];
+
+// Mémo signé « accès payé actif » (10 min) : évite d'interroger la base à
+// chaque clic. Lié au compte (id) et signé côté serveur → infalsifiable.
+// La coque de l'appli revérifie de toute façon l'accès à chaque chargement.
+const ACCESS_COOKIE = 'edf_acc';
+const ACCESS_TTL_MS = 10 * 60 * 1000;
+
+async function hmac(data: string): Promise<string | null> {
+  const secret = process.env.CHARIOW_GRANT_SECRET;
+  if (!secret) return null;
+  const key = await crypto.subtle.importKey(
+    'raw',
+    new TextEncoder().encode(secret + ':access-cache'),
+    { name: 'HMAC', hash: 'SHA-256' },
+    false,
+    ['sign']
+  );
+  const sig = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(data));
+  return Array.from(new Uint8Array(sig), (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+async function accessCookieValid(value: string | undefined, uid: string): Promise<boolean> {
+  if (!value) return false;
+  const [id, exp, sig] = value.split('.');
+  if (id !== uid || !exp || !sig || Number(exp) < Date.now()) return false;
+  const expected = await hmac(`${id}.${exp}`);
+  return !!expected && expected === sig;
+}
 
 export async function middleware(request: NextRequest) {
   // Les routes API (webhooks…) gèrent leur propre authentification (token) :
@@ -37,23 +66,30 @@ export async function middleware(request: NextRequest) {
   const isAuthPage = AUTH_PATHS.some((p) => path.startsWith(p));
   const isPublic = isAuthPage || PUBLIC_PATHS.some((p) => path === p || path.startsWith(p + '/'));
 
-  // Vérification du compte ET de l'accès payé EN PARALLÈLE (un seul aller-retour
-  // vers la base au lieu de deux : le middleware tourne près de l'élève, loin de la base).
+  // Compte vérifié SUR PLACE (signature du jeton contrôlée avec la clé publique
+  // Supabase) : plus d'aller-retour vers le serveur d'authentification.
+  // Le jeton expiré est rafraîchi automatiquement au passage.
   type Access = { active?: boolean } | null;
-  const needsAccess = !isPublic;
-  const [
-    {
-      data: { user },
-    },
-    accessRes,
-  ] = await Promise.all([
-    supabase.auth.getUser(),
-    needsAccess ? supabase.rpc('get_my_access') : Promise.resolve({ data: null }),
-  ]);
-  let access = accessRes.data as Access;
-  // Jeton expiré puis rafraîchi par getUser() pendant l'appel parallèle : on revérifie une fois.
-  if (user && needsAccess && access?.active !== true) {
-    access = (await supabase.rpc('get_my_access')).data as Access;
+  const { data: claimsData, error: claimsError } = await supabase.auth.getClaims(undefined, { keys: SUPABASE_JWKS });
+  let uid = (claimsData?.claims?.sub as string | undefined) ?? null;
+  // Filet de sécurité : vérification locale impossible → on demande au serveur.
+  if (!uid && claimsError) uid = (await supabase.auth.getUser()).data.user?.id ?? null;
+  const user = uid ? { id: uid } : null;
+
+  // Accès payé : mémo signé valable 10 min, sinon question à la base.
+  let access: Access = null;
+  let rememberAccess: string | null = null;
+  if (user && !isPublic) {
+    if (await accessCookieValid(request.cookies.get(ACCESS_COOKIE)?.value, user.id)) {
+      access = { active: true };
+    } else {
+      access = (await supabase.rpc('get_my_access')).data as Access;
+      if (access?.active === true) {
+        const exp = String(Date.now() + ACCESS_TTL_MS);
+        const sig = await hmac(`${user.id}.${exp}`);
+        if (sig) rememberAccess = `${user.id}.${exp}.${sig}`;
+      }
+    }
   }
 
   // Page publique (page de vente) : accessible sans compte, aucune vérif d'accès.
@@ -120,6 +156,15 @@ export async function middleware(request: NextRequest) {
     }
   }
 
+  if (rememberAccess) {
+    response.cookies.set(ACCESS_COOKIE, rememberAccess, {
+      httpOnly: true,
+      secure: true,
+      sameSite: 'lax',
+      path: '/',
+      maxAge: ACCESS_TTL_MS / 1000,
+    });
+  }
   return response;
 }
 

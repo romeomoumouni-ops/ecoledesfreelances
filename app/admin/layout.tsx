@@ -8,54 +8,17 @@ import { createClient } from '@/lib/supabase/server';
 
 export const dynamic = 'force-dynamic';
 
-/** Messages d'élèves non lus par CET admin (tous coachs confondus). */
-async function getMessagesUnread(adminId: string): Promise<number> {
-  const supabase = createClient();
-  // Paginé : au-delà de 1000 messages d'élèves, le compteur se tronquait.
-  const PAGE = 1000;
-  const msgs: { recipient: string; student_id: string; created_at: string }[] = [];
-  for (let from = 0; ; from += PAGE) {
-    const { data } = await supabase
-      .from('support_messages')
-      .select('recipient, student_id, created_at')
-      .eq('from_admin', false)
-      .order('created_at', { ascending: false })
-      .range(from, from + PAGE - 1);
-    msgs.push(...(data ?? []));
-    if (!data || data.length < PAGE) break;
-  }
-  const { data: marks } = await supabase
-    .from('read_marks').select('scope, last_read_at').eq('user_id', adminId);
-  const readAt = new Map((marks ?? []).map((m) => [m.scope, new Date(m.last_read_at).getTime()]));
-  return msgs.filter((m) => {
-    const seen = readAt.get(`admincv:${m.recipient}:${m.student_id}`) ?? 0;
-    return new Date(m.created_at).getTime() > seen;
-  }).length;
-}
-
-/** Messages de suivi non lus par CET admin (tous élèves confondus). */
-async function getSuiviUnread(adminId: string): Promise<number> {
-  const supabase = createClient();
-  const [{ data: msgs }, { data: marks }] = await Promise.all([
-    supabase.from('followup_messages').select('student_id, created_at').eq('from_admin', false),
-    supabase.from('read_marks').select('scope, last_read_at').eq('user_id', adminId),
-  ]);
-  const readAt = new Map((marks ?? []).map((m) => [m.scope, new Date(m.last_read_at).getTime()]));
-  return (msgs ?? []).filter((m) => {
-    const seen = readAt.get(`suivicv:${m.student_id}`) ?? 0;
-    return new Date(m.created_at).getTime() > seen;
-  }).length;
-}
-
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   const profile = await getCurrentProfile();
   if (!profile) redirect('/connexion');
   if (!profile.is_admin) redirect('/tableau-de-bord');
 
-  const [messagesUnread, suiviUnread] = await Promise.all([
-    getMessagesUnread(profile.id),
-    getSuiviUnread(profile.id),
-  ]);
+  // Pastilles calculées DANS la base (avant : on téléchargeait tous les
+  // messages d'élèves, des milliers de lignes, à chaque page admin).
+  const { data: badges } = await createClient().rpc('admin_badges');
+  const b = (badges ?? {}) as { messages?: number; suivi?: number };
+  const messagesUnread = b.messages ?? 0;
+  const suiviUnread = b.suivi ?? 0;
 
   return (
     <div className="min-h-screen bg-surface">

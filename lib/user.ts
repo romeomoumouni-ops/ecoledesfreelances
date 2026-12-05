@@ -1,5 +1,7 @@
+import { cache } from 'react';
 import { createClient } from '@/lib/supabase/server';
 import { prettyName } from '@/lib/format';
+import { SUPABASE_JWKS } from '@/lib/supabase/jwks';
 
 export type Profile = {
   id: string;
@@ -14,13 +16,30 @@ export type Profile = {
   courses_completed: number;
 };
 
-/** Profil de l'utilisateur connecté (ou null). */
-export async function getCurrentProfile(): Promise<Profile | null> {
+/**
+ * Identité de l'utilisateur connecté, vérifiée SUR PLACE (signature du jeton
+ * contrôlée avec la clé publique Supabase) : plus d'aller-retour vers le
+ * serveur d'authentification à chaque page. Mémorisée pour toute la requête
+ * (la coque et la page partagent le même résultat).
+ */
+export const getAuthUser = cache(async (): Promise<{ id: string; email: string | null } | null> => {
   const supabase = createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const { data, error } = await supabase.auth.getClaims(undefined, { keys: SUPABASE_JWKS });
+  const c = data?.claims;
+  if (!c?.sub) {
+    // Filet de sécurité : vérification locale impossible → on demande au serveur.
+    if (!error) return null;
+    const { data: u } = await supabase.auth.getUser();
+    return u.user ? { id: u.user.id, email: u.user.email ?? null } : null;
+  }
+  return { id: c.sub, email: (c.email as string | undefined) ?? null };
+});
+
+/** Profil de l'utilisateur connecté (ou null). Une seule lecture par requête. */
+export const getCurrentProfile = cache(async (): Promise<Profile | null> => {
+  const user = await getAuthUser();
   if (!user) return null;
+  const supabase = createClient();
 
   const { data: p } = await supabase
     .from('profiles')
@@ -43,15 +62,13 @@ export async function getCurrentProfile(): Promise<Profile | null> {
     streak: p?.streak ?? 0,
     courses_completed: p?.courses_completed ?? 0,
   };
-}
+});
 
 /** Clés des tâches d'objectif complétées par l'utilisateur connecté. */
 export async function getMyTaskKeys(): Promise<string[]> {
-  const supabase = createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await getAuthUser();
   if (!user) return [];
+  const supabase = createClient();
   const { data } = await supabase.from('task_completions').select('task_key').eq('user_id', user.id);
   return (data ?? []).map((r) => r.task_key as string);
 }
