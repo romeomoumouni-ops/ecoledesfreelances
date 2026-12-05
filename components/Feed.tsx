@@ -843,10 +843,20 @@ function CommentInput({
   );
 }
 
+// Nombre de commentaires visibles d'emblée, puis ajoutés à chaque « Voir plus »
+const FIRST_COMMENTS = 3;
+const MORE_COMMENTS = 10;
+const FIRST_REPLIES = 2;
+
 function PostComments({ postId, me }: { postId: string; me: FeedUser }) {
   const [comments, setComments] = useState<PostComment[]>([]);
   const [loading, setLoading] = useState(true);
   const [replyTo, setReplyTo] = useState<string | null>(null);
+  // Affichage progressif : quelques commentaires d'abord, « Voir plus » pour la suite
+  const [rootLimit, setRootLimit] = useState(FIRST_COMMENTS);
+  const [openReplies, setOpenReplies] = useState<Set<string>>(new Set());
+  // Ce que j'écris pendant la visite reste toujours visible, même au-delà de la limite
+  const [mine, setMine] = useState<Set<string>>(new Set());
 
   useEffect(() => {
     let active = true;
@@ -940,6 +950,7 @@ function PostComments({ postId, me }: { postId: string; me: FeedUser }) {
       setComments((c) =>
         c.some((x) => x.id === data.id) ? c : [...c, { ...(data as PostComment), likeCount: 0, likedByMe: false }]
       );
+      setMine((m) => new Set(m).add(data.id));
       setReplyTo(null);
     }
   }
@@ -982,6 +993,10 @@ function PostComments({ postId, me }: { postId: string; me: FeedUser }) {
       .filter((c) => c.parent_id === id)
       .sort((a, b) => a.created_at.localeCompare(b.created_at));
 
+  // Les premiers commentaires + ceux que je viens d'écrire
+  const shownRoots = roots.filter((c, i) => i < rootLimit || mine.has(c.id));
+  const hiddenRoots = roots.length - shownRoots.length;
+
   return (
     <div className="mt-4 border-t border-line pt-4">
       <CommentInput me={me} placeholder="Écrire un commentaire…" onSubmit={(t) => add(t, null)} />
@@ -990,7 +1005,14 @@ function PostComments({ postId, me }: { postId: string; me: FeedUser }) {
         {loading ? (
           <p className="text-xs text-muted">Chargement…</p>
         ) : (
-          roots.map((c) => (
+          shownRoots.map((c) => {
+            const replies = repliesOf(c.id);
+            const allOpen = openReplies.has(c.id);
+            const shownReplies = allOpen
+              ? replies
+              : replies.filter((r, i) => i < FIRST_REPLIES || mine.has(r.id));
+            const hiddenReplies = replies.length - shownReplies.length;
+            return (
             <div key={c.id}>
               <CommentRow
                 c={c}
@@ -1002,9 +1024,9 @@ function PostComments({ postId, me }: { postId: string; me: FeedUser }) {
               />
 
               {/* Réponses */}
-              {(repliesOf(c.id).length > 0 || replyTo === c.id) && (
+              {(replies.length > 0 || replyTo === c.id) && (
                 <div className="ml-5 mt-3 space-y-3 border-l-2 border-line pl-3 sm:ml-8 sm:pl-4">
-                  {repliesOf(c.id).map((r) => (
+                  {shownReplies.map((r) => (
                     <CommentRow
                       key={r.id}
                       c={r}
@@ -1014,6 +1036,14 @@ function PostComments({ postId, me }: { postId: string; me: FeedUser }) {
                       onDelete={() => del(r.id)}
                     />
                   ))}
+                  {hiddenReplies > 0 && (
+                    <button
+                      onClick={() => setOpenReplies((s) => new Set(s).add(c.id))}
+                      className="text-xs font-semibold text-muted transition hover:text-ink"
+                    >
+                      Voir {hiddenReplies === 1 ? "l'autre réponse" : `les ${hiddenReplies} autres réponses`}
+                    </button>
+                  )}
                   {replyTo === c.id && (
                     <CommentInput
                       me={me}
@@ -1026,9 +1056,19 @@ function PostComments({ postId, me }: { postId: string; me: FeedUser }) {
                 </div>
               )}
             </div>
-          ))
+            );
+          })
         )}
       </div>
+
+      {!loading && hiddenRoots > 0 && (
+        <button
+          onClick={() => setRootLimit((n) => n + MORE_COMMENTS)}
+          className="mt-4 w-full rounded-lg bg-black/[0.03] py-2.5 text-sm font-semibold text-ink transition hover:bg-black/[0.06]"
+        >
+          Voir plus de commentaires ({hiddenRoots})
+        </button>
+      )}
     </div>
   );
 }
