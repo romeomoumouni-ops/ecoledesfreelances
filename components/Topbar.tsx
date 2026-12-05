@@ -39,7 +39,7 @@ export default function Topbar({
       <div className="ml-auto flex items-center gap-1 sm:gap-1.5">
         {/* Notifications / messages de la plateforme (pastille non-lus en direct) */}
         <Link
-          href="/notifications"
+          href="/notifications" prefetch={false}
           className="relative grid h-10 w-10 place-items-center rounded-lg text-muted transition hover:bg-black/[0.05] hover:text-ink"
           aria-label="Notifications"
         >
@@ -53,7 +53,7 @@ export default function Topbar({
 
         {/* Messages coachs (avec pastille non-lus, mise à jour en direct) */}
         <Link
-          href="/contact"
+          href="/contact" prefetch={false}
           className="relative grid h-10 w-10 place-items-center rounded-lg text-muted transition hover:bg-black/[0.05] hover:text-ink"
           aria-label="Messages des coachs"
         >
@@ -68,7 +68,7 @@ export default function Topbar({
         <div className="mx-1 hidden h-6 w-px bg-line sm:block" />
 
         <Link
-          href="/parametres"
+          href="/parametres" prefetch={false}
           className="flex items-center gap-2.5 rounded-lg py-1 pl-1 pr-1.5 transition hover:bg-black/[0.04]"
         >
           <Avatar

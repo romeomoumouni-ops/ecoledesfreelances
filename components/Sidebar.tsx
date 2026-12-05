@@ -81,6 +81,12 @@ export default function Sidebar({
       <Link
         href={href}
         onClick={onClose}
+        // Pas de préchargement automatique des ~13 onglets à CHAQUE page (sur
+        // une connexion lente ça encombrait tout) : on précharge seulement
+        // l'onglet que l'élève s'apprête à ouvrir (survol / doigt posé).
+        prefetch={false}
+        onMouseEnter={() => router.prefetch(href)}
+        onTouchStart={() => router.prefetch(href)}
         className={`group flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
           accent && active
             ? 'bg-orange-50 text-orange-700'
@@ -177,6 +183,9 @@ export default function Sidebar({
               <Link
                 href="/contact"
                 onClick={onClose}
+                prefetch={false}
+                onMouseEnter={() => router.prefetch('/contact')}
+                onTouchStart={() => router.prefetch('/contact')}
                 className="mt-3 flex w-full items-center justify-center gap-2 rounded-lg bg-ink py-2 text-center text-xs font-semibold text-white transition hover:bg-black"
               >
                 Contacter les coachs
