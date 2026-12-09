@@ -657,3 +657,128 @@ export async function sendAccueilLundiEmail(
     scheduledAt
   );
 }
+
+// ---------------------------------------------------------------------------
+// Campagne « Ton avis » (questionnaire /avis) : 5 vagues du 10 au 12 déc. 2026.
+
+const AVIS_URL = `${SITE_URL}/avis`;
+
+/** Contenu de chaque vague (1 à 5) : objet + HTML personnalisé au prénom. */
+export function avisEmail(wave: number, prenom: string): { subject: string; html: string } {
+  const p = prenom.trim() ? escapeHtml(prenom.trim()) : '';
+  const salut = p ? `Hello ${p},` : 'Hello,';
+  const P = (t: string) => `<p style="margin:0 0 12px;">${t}</p>`;
+  const questions = encadre(`<b>8 petites questions, 2 minutes :</b><br/>
+    ⭐ ta note sur le programme<br/>
+    🎯 la compétence que tu as préférée, et celle dans laquelle tu t'es lancé(e)<br/>
+    💼 tes premiers clients et ce que tu as déjà gagné<br/>
+    💡 tes idées pour améliorer le programme`);
+  const cta = 'Donner mon avis (2 min) →';
+  switch (wave) {
+    case 1:
+      return {
+        subject: p ? `${prenom.trim()}, j'ai besoin de ton avis (2 minutes)` : "J'ai besoin de ton avis (2 minutes)",
+        html: accueilTemplate(
+          'Ton avis compte énormément pour moi',
+          P(salut) +
+            P("Depuis que tu as rejoint l'incubateur, tu as découvert les cours, les coachings, la communauté… Aujourd'hui, j'ai besoin de savoir <b>comment tu as vécu le programme</b>.") +
+            questions +
+            P("Sois totalement honnête : ce qui t'a plu comme ce qui t'a manqué. Chaque réponse est lue, et c'est grâce à elles qu'on améliore le programme pour toi et pour les prochains élèves.") +
+            P('Merci d’avance, ça compte vraiment 🙏'),
+          cta,
+          AVIS_URL
+        ),
+      };
+    case 2:
+      return {
+        subject: p ? `${prenom.trim()}, 2 minutes ce soir pour noter le programme ?` : '2 minutes ce soir pour noter le programme ?',
+        html: accueilTemplate(
+          'Tu as 2 minutes ce soir ?',
+          P(salut) +
+            P("Ce matin, je t'ai demandé ton avis sur le programme. Si tu n'as pas encore eu le temps, c'est le bon moment : <b>ça prend 2 minutes</b>, directement depuis ton téléphone.") +
+            P('Une question à la fois, tu cliques sur ta réponse et ça passe tout seul à la suivante.') +
+            P('Ton retour nous aide énormément 💛'),
+          cta,
+          AVIS_URL
+        ),
+      };
+    case 3:
+      return {
+        subject: p ? `${prenom.trim()}, tu as déjà eu des clients ?` : 'Tu as déjà eu des clients ?',
+        html: accueilTemplate(
+          'Où en es-tu dans ton aventure de freelance ?',
+          P(salut) +
+            P("Je veux savoir où tu en es <b>pour de vrai</b> : tu t'es lancé(e) ? Tu as décroché tes premiers clients ? Ou tu es encore en train d'apprendre ? Toutes les réponses sont bonnes.") +
+            P("C'est ce qui nous permet de voir ce qui marche, ce qui bloque, et d'adapter les coachings à tes besoins.") +
+            questions +
+            P('Ça prend 2 minutes, promis.'),
+          cta,
+          AVIS_URL
+        ),
+      };
+    case 4:
+      return {
+        subject: p ? `${prenom.trim()}, il ne manque plus que ton avis` : 'Il ne manque plus que ton avis',
+        html: accueilTemplate(
+          'Les premiers avis arrivent',
+          P(salut) +
+            P("Les avis des élèves sur le programme arrivent, et ils nous aident déjà à préparer la suite. <b>Il ne manque plus que le tien.</b>") +
+            P("Ta note, la compétence que tu as préférée, tes résultats, tes idées : c'est 2 minutes, et ça a un vrai impact sur ce qu'on va construire pour toi.") +
+            P('Merci 🙏'),
+          cta,
+          AVIS_URL
+        ),
+      };
+    default:
+      return {
+        subject: p ? `Dernier rappel ${prenom.trim()} : ton avis sur le programme` : 'Dernier rappel : ton avis sur le programme',
+        html: accueilTemplate(
+          'Dernier rappel 🙏',
+          P(salut) +
+            P("C'est mon dernier message à ce sujet : si tu n'as pas encore donné ton avis sur le programme, c'est maintenant.") +
+            P('2 minutes, une question à la fois, depuis ton téléphone. Ton retour compte vraiment pour moi et pour toute l’équipe.') +
+            P('Merci infiniment 💛'),
+          cta,
+          AVIS_URL
+        ),
+      };
+  }
+}
+
+/**
+ * Envoi groupé d'e-mails PERSONNALISÉS (un objet/HTML par destinataire) via
+ * l'API batch de Resend, 100 par requête. Renvoie les index envoyés avec
+ * succès ; s'arrête au premier quota/panne (429 ou 5xx).
+ */
+export async function sendBatchPersonalized(
+  items: { to: string; subject: string; html: string }[]
+): Promise<{ okIndexes: number[]; error?: string; stopped: boolean }> {
+  const key = process.env.RESEND_API_KEY;
+  if (!key) return { okIndexes: [], error: 'RESEND_API_KEY manquante', stopped: true };
+  const from = fromAddress();
+  const okIndexes: number[] = [];
+  let error: string | undefined;
+  const CHUNK = 100;
+  for (let i = 0; i < items.length; i += CHUNK) {
+    const slice = items.slice(i, i + CHUNK);
+    try {
+      const res = await fetch('https://api.resend.com/emails/batch', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify(slice.map((it) => ({ from, ...it }))),
+      });
+      if (res.ok) {
+        slice.forEach((_, k) => okIndexes.push(i + k));
+      } else {
+        const j = (await res.json().catch(() => null)) as { message?: string; name?: string } | null;
+        error ??= `${res.status} ${j?.name ?? ''} ${j?.message ?? ''}`.trim();
+        if (res.status === 429 || res.status >= 500) return { okIndexes, error, stopped: true };
+      }
+    } catch (e) {
+      error ??= e instanceof Error ? e.message : 'réseau';
+      return { okIndexes, error, stopped: true };
+    }
+    if (i + CHUNK < items.length) await new Promise((r) => setTimeout(r, 700));
+  }
+  return { okIndexes, error, stopped: false };
+}

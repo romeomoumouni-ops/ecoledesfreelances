@@ -30,6 +30,14 @@
     {
       "path": "/api/cron/opportunites",
       "schedule": "0 5 * * *"
+    },
+    {
+      "path": "/api/cron/avis-relance",
+      "schedule": "0 8,9 10-12 12 *"
+    },
+    {
+      "path": "/api/cron/avis-relance",
+      "schedule": "0 18,19 10-11 12 *"
     }
   ]
 }

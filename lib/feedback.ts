@@ -23,20 +23,20 @@ export const LAUNCHED: Option[] = [
 ];
 
 export const CLIENTS: Option[] = [
-  { key: '0', label: 'Aucun pour le moment' },
   { key: '1', label: '1 client' },
   { key: '2-5', label: '2 à 5 clients' },
   { key: '6-10', label: '6 à 10 clients' },
   { key: '10+', label: 'Plus de 10 clients' },
+  { key: '0', label: 'Aucun pour le moment' },
 ];
 
 export const REVENUE: Option[] = [
-  { key: '0', label: 'Rien pour le moment' },
   { key: '<50k', label: 'Moins de 50 000 FCFA' },
   { key: '50-200k', label: '50 000 à 200 000 FCFA' },
   { key: '200-500k', label: '200 000 à 500 000 FCFA' },
   { key: '500k-1M', label: '500 000 à 1 000 000 FCFA' },
   { key: '1M+', label: 'Plus de 1 000 000 FCFA' },
+  { key: '0', label: 'Rien pour le moment' },
 ];
 
 export type FeedbackAnswers = {
