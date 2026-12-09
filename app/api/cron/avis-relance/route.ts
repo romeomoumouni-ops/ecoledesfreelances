@@ -68,9 +68,16 @@ export async function GET(req: NextRequest) {
     auth: { persistSession: false },
   });
   const secret = process.env.CHARIOW_GRANT_SECRET;
-  const { data, error } = await supabase.rpc('feedback_people', { p_secret: secret, p_wave: wave });
-  if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
-  const people = (data ?? []) as { user_id: string; email: string; prenom: string }[];
+  // La base renvoie 1 000 lignes max par lecture : on lit par pages.
+  const people: { user_id: string; email: string; prenom: string }[] = [];
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await supabase
+      .rpc('feedback_people', { p_secret: secret, p_wave: wave })
+      .range(from, from + 999);
+    if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+    people.push(...((data ?? []) as typeof people));
+    if (!data || data.length < 1000) break;
+  }
   if (sp.get('dry') === '1') return NextResponse.json({ ok: true, dry: true, wave, count: people.length });
 
   let sent = 0;
