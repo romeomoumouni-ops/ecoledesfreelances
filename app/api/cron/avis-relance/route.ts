@@ -38,11 +38,17 @@ async function autorise(req: NextRequest): Promise<boolean> {
   return !!prof?.is_super_admin;
 }
 
-/** Options : &dry=1 (compte sans envoyer) · &test=email (les 5 versions à cette adresse) · &wave=N (forcer une vague). */
+/** Options : &dry=1 (compte sans envoyer) · &test=email ou &test=me (les 5 versions à cette adresse) · &wave=N (forcer une vague). */
 export async function GET(req: NextRequest) {
   if (!(await autorise(req))) return NextResponse.json({ ok: false }, { status: 401 });
   const sp = req.nextUrl.searchParams;
-  const test = (sp.get('test') ?? '').trim().toLowerCase();
+  let test = (sp.get('test') ?? '').trim().toLowerCase();
+  // &test=me : envoie les 5 versions à l'adresse du super admin connecté
+  if (test === 'me') {
+    const { data: { user } } = await createClient().auth.getUser();
+    test = (user?.email ?? '').toLowerCase();
+    if (!test) return NextResponse.json({ ok: false, error: 'non connecté' }, { status: 400 });
+  }
 
   if (test) {
     const r = [];
@@ -51,7 +57,7 @@ export async function GET(req: NextRequest) {
       r.push((await sendDetailed(test, `[Test vague ${w}] ${subject}`, html)).error ?? 'envoyé');
       await new Promise((res) => setTimeout(res, 600));
     }
-    return NextResponse.json({ ok: true, test, resultats: r });
+    return NextResponse.json({ ok: true, resultats: r });
   }
 
   const forced = Number(sp.get('wave'));
