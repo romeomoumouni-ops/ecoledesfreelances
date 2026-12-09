@@ -5,6 +5,8 @@ import { SUPABASE_JWKS } from '@/lib/supabase/jwks';
 const AUTH_PATHS = ['/connexion', '/inscription'];
 // Pages publiques accessibles SANS compte (page de vente, assistant d'accès ; /support redirige vers /assistance).
 const PUBLIC_PATHS = ['/paiement', '/support', '/assistance'];
+// Pages qui demandent un compte mais PAS d'accès payé actif (feedback temporaire).
+const NO_ACCESS_CHECK_PATHS = ['/avis'];
 
 // Mémo signé « accès payé actif » (10 min) : évite d'interroger la base à
 // chaque clic. Lié au compte (id) et signé côté serveur → infalsifiable.
@@ -66,6 +68,7 @@ export async function middleware(request: NextRequest) {
   const path = request.nextUrl.pathname;
   const isAuthPage = AUTH_PATHS.some((p) => path.startsWith(p));
   const isPublic = isAuthPage || PUBLIC_PATHS.some((p) => path === p || path.startsWith(p + '/'));
+  const skipAccess = NO_ACCESS_CHECK_PATHS.includes(path);
 
   // Compte vérifié SUR PLACE (signature du jeton contrôlée avec la clé publique
   // Supabase) : plus d'aller-retour vers le serveur d'authentification.
@@ -80,7 +83,7 @@ export async function middleware(request: NextRequest) {
   // Accès payé : mémo signé valable 10 min, sinon question à la base.
   let access: Access = null;
   let rememberAccess: string | null = null;
-  if (user && !isPublic) {
+  if (user && !isPublic && !skipAccess) {
     if (await accessCookieValid(request.cookies.get(ACCESS_COOKIE)?.value, user.id)) {
       access = { active: true };
     } else {
@@ -147,7 +150,7 @@ export async function middleware(request: NextRequest) {
       return NextResponse.redirect(url);
     }
     // Espaces réservés au super admin : paiements (CA) et Bible de lancement
-    if ((path.startsWith('/admin/paiements') || path.startsWith('/admin/lancement') || path.startsWith('/admin/profils')) && !prof?.is_super_admin) {
+    if ((path.startsWith('/admin/paiements') || path.startsWith('/admin/lancement') || path.startsWith('/admin/profils') || path.startsWith('/admin/avis')) && !prof?.is_super_admin) {
       const url = request.nextUrl.clone();
       url.pathname = '/admin';
       return NextResponse.redirect(url);
@@ -157,7 +160,7 @@ export async function middleware(request: NextRequest) {
   // Garde-fou paiement : sans accès actif (achat, autorisation manuelle ou
   // admin), on redirige vers /acces AVANT tout rendu de page — aucune donnée
   // (URLs vidéo signées…) n'est donc calculée ni exposée pour un compte bloqué.
-  if (user && !isAuthPage && path !== '/acces') {
+  if (user && !isAuthPage && path !== '/acces' && !skipAccess) {
     const active = access?.active === true;
     if (!active) {
       const url = request.nextUrl.clone();

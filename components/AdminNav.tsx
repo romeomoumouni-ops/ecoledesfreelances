@@ -40,6 +40,7 @@ const superAdminItems: (typeof items)[number][] = [
   { href: '/admin/paiements', label: 'Accès super admin', Icon: IconCard },
   { href: '/admin/lancement', label: 'Bible de lancement', Icon: IconTarget },
   { href: '/admin/profils', label: 'Profils entrants', Icon: IconUsers },
+  { href: '/admin/avis', label: 'Avis élèves', Icon: IconSparkle },
 ];
 
 export default function AdminNav({
