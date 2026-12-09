@@ -240,7 +240,7 @@ export default function FeedbackForm({
 
             {err && <p className="mt-3 text-sm font-semibold text-red-600">{err}</p>}
 
-            <button onClick={() => setStep((s) => s - 1)} className="mt-6 text-sm font-semibold text-muted hover:text-ink">
+            <button onClick={() => setStep((s) => s - 1)} className="mt-6 block text-sm font-semibold text-muted hover:text-ink">
               ← Retour
             </button>
           </div>
@@ -251,9 +251,11 @@ export default function FeedbackForm({
             <div className="mx-auto grid h-16 w-16 place-items-center rounded-full bg-green-50 text-3xl">🙏</div>
             <h1 className="mt-4 text-2xl font-bold text-ink">Merci{firstName ? ` ${firstName}` : ''} !</h1>
             <p className="mx-auto mt-2 max-w-sm text-[15px] leading-relaxed text-muted">
-              {alreadyAnswered && !preview
-                ? 'Tu as déjà donné ton avis, il a bien été pris en compte.'
-                : 'Tes réponses ont bien été enregistrées. Elles vont nous aider à améliorer le programme.'}
+              {preview
+                ? 'Fin de l’aperçu : c’est ce que verront les élèves (en aperçu, rien n’est enregistré).'
+                : alreadyAnswered
+                  ? 'Tu as déjà donné ton avis, il a bien été pris en compte.'
+                  : 'Tes réponses ont bien été enregistrées. Elles vont nous aider à améliorer le programme.'}
             </p>
             <Link href={preview ? '/admin/avis' : '/tableau-de-bord'} className="btn-primary mt-7 px-8 py-3">
               {preview ? 'Voir les réponses' : 'Retour au programme'}

@@ -5,7 +5,7 @@ import { prettyName } from '@/lib/format';
 import FeedbackForm from './FeedbackForm';
 
 export const dynamic = 'force-dynamic';
-export const metadata = { title: 'Ton avis compte — L’École des Freelances' };
+export const metadata = { title: 'Ton avis compte' };
 
 /** Page temporaire de recueil de feedback : une question à la fois.
  *  Ouverte à tout élève connecté (même sans accès actif). Les admins voient
