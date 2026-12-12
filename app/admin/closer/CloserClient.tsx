@@ -118,7 +118,7 @@ export default function CloserClient({ achats, sansNumero }: { achats: Achat[]; 
         </span>
       </h1>
       <p className="mb-4 text-sm text-muted">
-        Les clients des 3 formules, avec leur numéro WhatsApp d&apos;achat. Chaque nouveau paiement
+        Les clients de toutes les formules, avec leur numéro WhatsApp d&apos;achat. Chaque nouveau paiement
         apparaît ici automatiquement. Un clic sur le bouton vert ouvre la conversation.
       </p>
 

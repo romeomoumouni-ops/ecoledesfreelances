@@ -319,7 +319,7 @@ export default function PaiementsClient({
       ) : view === 'echeances' ? (
         <>
           <p className="mb-4 text-sm text-muted">
-            Suivi des étudiants qui paient <b className="text-ink">en plusieurs fois</b> (3× ou 6×) et qui ont
+            Suivi des étudiants qui paient <b className="text-ink">en plusieurs fois</b> (2×, 3× ou 6×) et qui ont
             <b className="text-ink"> créé leur compte</b>. Mis à jour en temps réel.
           </p>
 
