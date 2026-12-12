@@ -20,7 +20,7 @@ export const maxDuration = 30;
 const SECRET = () => process.env.CHARIOW_GRANT_SECRET;
 const COOKIE = 'assist_sid';
 const CHARIOW_API = 'https://api.chariow.com/v1';
-const ACCESS_PRODUCTS = new Set(['prd_hbt9urwj', 'prd_3ecdmzhc', 'prd_b4ip13ur', 'prd_97u01b', 'prd_ocqbu9', 'prd_mq2c4np5']);
+const ACCESS_PRODUCTS = new Set(['prd_hbt9urwj', 'prd_3ecdmzhc', 'prd_b4ip13ur', 'prd_97u01b', 'prd_ocqbu9', 'prd_mq2c4np5', 'prd_bqu44ed0']);
 const PAID = new Set(['completed', 'settled']);
 const EMAIL_RE = /[^\s@<>()"',;:]+@[^\s@<>()"',;:]+\.[a-z]{2,}/i;
 const PAY_LINK = 'https://www.romeomoumouni.com/rejoindre-ecole-des-freelances';

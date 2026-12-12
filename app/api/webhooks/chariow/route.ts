@@ -23,6 +23,7 @@ const CHARIOW_API = 'https://api.chariow.com/v1';
 const ACCESS_PRODUCTS = new Set([
   'prd_hbt9urwj', // offre actuelle : 98 000 FCFA en une fois
   'prd_3ecdmzhc', // offre actuelle : 45 000 FCFA × 3
+  'prd_bqu44ed0', // paiement en 2 fois : 50 000 FCFA × 2 (depuis le 12 déc. 2026)
   'prd_b4ip13ur', // ancienne offre à 200 000
   'prd_97u01b', 'prd_ocqbu9', 'prd_mq2c4np5', // anciens liens directs 1x / 3x / 6x
 ]);

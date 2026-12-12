@@ -14,10 +14,11 @@ import Avatar from '@/components/Avatar';
 
 const supabase = createClient();
 
-type PlanKey = '1x200' | '1x' | '3x' | '6x';
+type PlanKey = '1x200' | '1x' | '2x' | '3x' | '6x';
 
 const TABS: { key: PlanKey; label: string; sub: string }[] = [
   { key: '1x', label: '98 000 FCFA', sub: 'Paiement en 1 fois' },
+  { key: '2x', label: '50 000 FCFA', sub: 'Paiement en 2 fois' },
   { key: '3x', label: '45 000 FCFA', sub: 'Paiement en 3 fois' },
   { key: '6x', label: '20 000 FCFA', sub: 'Paiement en 6 fois' },
 ];
@@ -60,7 +61,7 @@ export default function CloserClient({ achats, sansNumero }: { achats: Achat[]; 
   }, [router]);
 
   const counts = useMemo(() => {
-    const c: Record<string, number> = { '1x': 0, '3x': 0, '6x': 0 };
+    const c: Record<string, number> = { '1x': 0, '2x': 0, '3x': 0, '6x': 0 };
     for (const a of achats) c[a.plan] = (c[a.plan] ?? 0) + 1;
     return c;
   }, [achats]);
@@ -134,8 +135,8 @@ export default function CloserClient({ achats, sansNumero }: { achats: Achat[]; 
         </div>
       )}
 
-      {/* Onglets des 3 formules */}
-      <div className="mb-4 grid grid-cols-3 gap-2">
+      {/* Onglets des formules */}
+      <div className="mb-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
         {TABS.map((t) => (
           <button
             key={t.key}

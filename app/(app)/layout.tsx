@@ -33,16 +33,16 @@ export default async function AppGroupLayout({ children }: { children: React.Rea
 
   // Garde-fou paiement (secours — le middleware redirige déjà avant tout
   // rendu) : sans accès actif, direction la page de blocage /acces.
-  // On récupère aussi le plan pour le bouton « Payer ma tranche » (3x/6x).
+  // On récupère aussi le plan pour le bouton « Payer ma tranche » (2x/3x/6x).
   let installment: { plan: string; paymentsCount: number; totalPayments: number } | null = null;
   if (!profile.is_admin) {
     const a = shell?.access ?? null;
     if (a?.active !== true) {
       redirect('/acces');
     }
-    // Membre en 3x/6x qui n'a pas fini de payer → bouton de règlement de tranche.
+    // Membre en 2x/3x/6x qui n'a pas fini de payer → bouton de règlement de tranche.
     if (
-      (a.plan === '3x' || a.plan === '6x') &&
+      (a.plan === '2x' || a.plan === '3x' || a.plan === '6x') &&
       typeof a.payments_count === 'number' &&
       typeof a.total_payments === 'number' &&
       a.payments_count < a.total_payments

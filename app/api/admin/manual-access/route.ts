@@ -6,7 +6,7 @@ export const dynamic = 'force-dynamic';
 
 /**
  * Ajout d'un accès manuel (hors paiement Chariow) par un admin, AVEC un plan
- * (1x / 3x / 6x). Crée un access_grants : 1x = à vie ; 3x/6x = 30 jours puis
+ * (1x / 2x / 3x / 6x). Crée un access_grants : 1x = à vie ; 2x/3x/6x = 30 jours puis
  * expiration (comme Chariow). Envoie le même e-mail de bienvenue que les
  * acheteurs. Réservé aux admins.
  */
@@ -30,7 +30,7 @@ export async function POST(req: NextRequest) {
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
     return NextResponse.json({ error: 'Adresse e-mail invalide.' }, { status: 400 });
   }
-  const plan = body.plan === '3x' || body.plan === '6x' ? body.plan : '1x';
+  const plan = body.plan === '2x' || body.plan === '3x' || body.plan === '6x' ? body.plan : '1x';
 
   const { data, error } = await supabase.rpc('admin_manual_grant', { p_email: email, p_plan: plan });
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });

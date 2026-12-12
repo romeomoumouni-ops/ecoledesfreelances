@@ -15,6 +15,7 @@ const PLAN_LABEL: Record<string, string> = {
   '1x200': 'Paiement en une fois (200 000)',
   offert: 'Place offerte (bonus)',
   '1x': 'Paiement en 1 fois',
+  '2x': 'Paiement en 2 fois',
   '3x': 'Paiement en 3 fois',
   '6x': 'Paiement en 6 fois',
   coach15: 'Recharges Super Coach',
@@ -23,7 +24,7 @@ const PLAN_LABEL: Record<string, string> = {
 const PRIX_200 = 200000;
 
 // Montant d'une tranche selon le plan.
-const TRANCHE_PRICE: Record<string, number> = { '3x': 45000, '6x': 20000 };
+const TRANCHE_PRICE: Record<string, number> = { '2x': 50000, '3x': 45000, '6x': 20000 };
 
 function fcfa(n: number) {
   return `${Math.round(n).toLocaleString('fr-FR')} FCFA`;
@@ -138,16 +139,17 @@ export default function PaiementsClient({
     return { total: clients.length, aVie, actifs, expires };
   }, [clients, now]);
 
-  // Suivi des échéances (uniquement les plans échelonnés 3x / 6x).
+  // Suivi des échéances (uniquement les plans échelonnés 2x / 3x / 6x).
   const ech = useMemo(() => {
     let blocked = 0, active = 0, soldes = 0;
     let paidCount = 0, remCount = 0, paidAmount = 0, remAmount = 0;
     const per: Record<string, { total: number; bloques: number; en_cours: number; rem_tranches: number; rem_montant: number }> = {
+      '2x': { total: 0, bloques: 0, en_cours: 0, rem_tranches: 0, rem_montant: 0 },
       '3x': { total: 0, bloques: 0, en_cours: 0, rem_tranches: 0, rem_montant: 0 },
       '6x': { total: 0, bloques: 0, en_cours: 0, rem_tranches: 0, rem_montant: 0 },
     };
     for (const c of clients) {
-      if (c.plan !== '3x' && c.plan !== '6x') continue;
+      if (c.plan !== '2x' && c.plan !== '3x' && c.plan !== '6x') continue;
       if (!c.on_platform) continue; // seulement les étudiants réellement inscrits
       const price = TRANCHE_PRICE[c.plan];
       const paid = Math.min(c.payments_count, c.total_payments);
@@ -164,7 +166,7 @@ export default function PaiementsClient({
       else if (s === 'expire') { blocked++; per[c.plan].bloques++; }
       else { active++; per[c.plan].en_cours++; }
     }
-    return { count: per['3x'].total + per['6x'].total, blocked, active, soldes, paidCount, remCount, paidAmount, remAmount, per };
+    return { count: per['2x'].total + per['3x'].total + per['6x'].total, blocked, active, soldes, paidCount, remCount, paidAmount, remAmount, per };
   }, [clients, now]);
 
   const list = useMemo(() => {
@@ -374,8 +376,8 @@ export default function PaiementsClient({
           {/* Détail par formule */}
           <div className="card overflow-hidden">
             <p className="border-b border-line p-4 text-sm font-bold text-ink">Détail par formule</p>
-            <div className="grid grid-cols-1 divide-y divide-line sm:grid-cols-2 sm:divide-x sm:divide-y-0">
-              {(['3x', '6x'] as const).map((p) => (
+            <div className="grid grid-cols-1 divide-y divide-line sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+              {(['2x', '3x', '6x'] as const).map((p) => (
                 <div key={p} className="p-4">
                   <p className="text-sm font-bold text-ink">
                     {PLAN_LABEL[p]} <span className="text-xs font-normal text-muted">({fcfa(TRANCHE_PRICE[p])} / tranche)</span>
@@ -404,8 +406,8 @@ export default function PaiementsClient({
                 <p className="mt-1 text-3xl font-bold tracking-tight">{fcfa(revenue.total)}</p>
                 <p className="mt-1 text-xs text-white/60">{revenue.ventes.toLocaleString('fr-FR')} paiement(s) encaissé(s)</p>
               </div>
-              <div className="grid grid-cols-1 divide-y divide-line sm:grid-cols-2 sm:divide-x sm:divide-y-0 lg:grid-cols-5">
-                {['1x200', '1x', '3x', '6x', 'coach15'].map((p) => (
+              <div className="grid grid-cols-1 divide-y divide-line sm:grid-cols-2 sm:divide-x sm:divide-y-0 lg:grid-cols-6">
+                {['1x200', '1x', '2x', '3x', '6x', 'coach15'].map((p) => (
                   <div key={p} className="p-4">
                     <p className="text-xs font-medium text-muted">{PLAN_LABEL[p]}</p>
                     <p className="mt-0.5 text-lg font-bold tracking-tight text-ink">

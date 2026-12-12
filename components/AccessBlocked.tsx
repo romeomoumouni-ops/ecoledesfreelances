@@ -10,6 +10,7 @@ import { IconShield, IconArrowRight, IconLogout } from '@/components/Icons';
 
 const PAY_LINKS: Record<string, string> = {
   '1x': 'https://romeomoumouni.mychariow.store/prd_97u01b/checkout',
+  '2x': 'https://romeomoumouni.mychariow.store/prd_bqu44ed0/checkout',
   '3x': 'https://romeomoumouni.mychariow.store/prd_ocqbu9/checkout',
   '6x': 'https://romeomoumouni.mychariow.shop/prd_mq2c4np5/checkout',
 };
@@ -106,6 +107,9 @@ export default function AccessBlocked({ email, state }: { email: string; state: 
               <>
                 <a href={PAY_LINKS['1x']} target="_blank" rel="noopener noreferrer" className="btn-primary w-full">
                   Paiement en 1 fois <IconArrowRight width={17} height={17} />
+                </a>
+                <a href={PAY_LINKS['2x']} target="_blank" rel="noopener noreferrer" className="btn-outline w-full">
+                  Paiement en 2 fois
                 </a>
                 <a href={PAY_LINKS['3x']} target="_blank" rel="noopener noreferrer" className="btn-outline w-full">
                   Paiement en 3 fois

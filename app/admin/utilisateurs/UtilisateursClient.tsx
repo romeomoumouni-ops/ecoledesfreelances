@@ -21,6 +21,7 @@ const PLAN_LABEL: Record<string, string> = {
   '1x200': 'une fois (200 000)',
   offert: 'place offerte',
   '1x': '1 fois',
+  '2x': '2 fois',
   '3x': '3 fois',
   '6x': '6 fois',
 };
@@ -485,12 +486,13 @@ function ManuelsList({
   onChange: () => void;
 }) {
   const [email, setEmail] = useState('');
-  const [plan, setPlan] = useState<'1x' | '3x' | '6x'>('1x');
+  const [plan, setPlan] = useState<'1x' | '2x' | '3x' | '6x'>('1x');
   const [busy, setBusy] = useState(false);
   const [info, setInfo] = useState<string | null>(null);
 
-  const PLANS: { value: '1x' | '3x' | '6x'; label: string; sub: string }[] = [
+  const PLANS: { value: '1x' | '2x' | '3x' | '6x'; label: string; sub: string }[] = [
     { value: '1x', label: 'Paiement en 1 fois', sub: 'Accès à vie' },
+    { value: '2x', label: 'Paiement en 2 fois', sub: '50 000 / tranche · expire à 30 j' },
     { value: '3x', label: 'Paiement en 3 fois', sub: '45 000 / tranche · expire à 30 j' },
     { value: '6x', label: 'Paiement en 6 fois', sub: '20 000 / tranche · expire à 30 j' },
   ];
@@ -512,7 +514,7 @@ function ManuelsList({
       const j = await res.json().catch(() => null);
       if (!res.ok) throw new Error(j?.error ?? 'Échec de l’ajout.');
       const planLabel =
-        plan === '1x' ? 'à vie (1 fois)' : plan === '3x' ? '3 fois (30 j)' : '6 fois (30 j)';
+        plan === '1x' ? 'à vie (1 fois)' : plan === '2x' ? '2 fois (30 j)' : plan === '3x' ? '3 fois (30 j)' : '6 fois (30 j)';
       setInfo(
         j?.already
           ? `${v} a déjà un accès à vie actif — rien à modifier.`
@@ -543,12 +545,12 @@ function ManuelsList({
       <div className="card mb-4 p-4">
         <p className="font-semibold text-ink">Donner un accès</p>
         <p className="mb-3 mt-0.5 text-xs text-muted">
-          Choisis le plan : <b>1 fois</b> = accès à vie ; <b>3 fois / 6 fois</b> = accès 30 jours puis
+          Choisis le plan : <b>1 fois</b> = accès à vie ; <b>2 fois / 3 fois / 6 fois</b> = accès 30 jours puis
           expiration (idéal pour les paiements Western Union / Mobile Money). La personne verra alors le
           bouton « Payer ma tranche » et tu pourras enregistrer ses paiements reçus à la main.
         </p>
         {/* Sélecteur de plan */}
-        <div className="mb-3 grid gap-2 sm:grid-cols-3">
+        <div className="mb-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
           {PLANS.map((p) => (
             <button
               key={p.value}
