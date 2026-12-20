@@ -35,7 +35,9 @@ export async function POST(req: NextRequest) {
   const supabase = createSupabaseClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-    { auth: { persistSession: false } }
+    { auth: { persistSession: false },
+    // Vercel met en cache les lectures de la base : on l'interdit (sinon listes figées).
+    global: { fetch: (url: RequestInfo | URL, opts?: RequestInit) => fetch(url, { ...opts, cache: 'no-store' }) } }
   );
 
   const { data: ctx, error } = await supabase.rpc('autopilot_context', {

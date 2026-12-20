@@ -21,7 +21,9 @@ export async function GET(req: NextRequest) {
   const supabase = createSupabaseClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-    { auth: { persistSession: false } }
+    { auth: { persistSession: false },
+    // Vercel met en cache les lectures de la base : on l'interdit (sinon listes figées).
+    global: { fetch: (url: RequestInfo | URL, opts?: RequestInit) => fetch(url, { ...opts, cache: 'no-store' }) } }
   );
   const { data, error } = await supabase.rpc('gift_pending_invitees', { p_secret: process.env.CHARIOW_GRANT_SECRET });
   if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });

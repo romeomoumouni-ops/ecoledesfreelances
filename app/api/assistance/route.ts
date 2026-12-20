@@ -65,6 +65,8 @@ function texte(kind: Kind, email?: string, suggestions?: string[]): string {
 function supabase() {
   return createSupabaseClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, {
     auth: { persistSession: false },
+    // Vercel met en cache les lectures de la base : on l'interdit (sinon listes figées).
+    global: { fetch: (url: RequestInfo | URL, opts?: RequestInit) => fetch(url, { ...opts, cache: 'no-store' }) },
   });
 }
 
