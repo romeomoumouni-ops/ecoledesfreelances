@@ -412,7 +412,9 @@ export async function sendCartRelanceEmail(
   plan: string
 ): Promise<{ ok: boolean; error?: string }> {
   const lien = `${SITE_URL}/paiement`;
-  const offre = plan === '3x' ? 'en trois fois (45.000 FCFA la tranche)' : 'en une fois (98.000 FCFA)';
+  // '3x' = anciens paniers du même produit, passé en 2 fois le 23 déc. 2026.
+  const offre =
+    plan === '2x' || plan === '3x' ? 'en deux fois (50.000 FCFA la tranche)' : 'en une fois (98.000 FCFA)';
   const bonjour = prenom ? `${escapeHtml(prenom.split(/\s+/)[0])},` : 'Bonjour,';
   const html = `
   <div style="margin:0;padding:24px;background:#f7f7f5;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#1d1d1f;">

@@ -7,13 +7,14 @@ export const dynamic = 'force-dynamic';
 
 // Produits d'accès à l'école (page de vente).
 // '1x200' = l'offre actuelle : 200 000 FCFA en UNE FOIS, accès à vie.
-// '1x'/'3x' = anciennes formules, conservées pour les liens déjà en circulation.
+// '1x' = 1 fois (accès à vie + bonus) · '2x' = 2 fois (50 000 FCFA × 2).
+// Le produit prd_3ecdmzhc était « 3 fois » : Roméo l'a passé en « 2 fois » le 23 déc. 2026.
 // Produits « clé de licence » de la page de vente (paiement direct via l'API).
-type Plan = '1x' | '3x' | '1x200';
+type Plan = '1x' | '2x' | '1x200';
 
 const PRODUCTS: Record<Plan, string> = {
-  '1x': 'prd_hbt9urwj',   // 98 000 FCFA, accès à vie
-  '3x': 'prd_3ecdmzhc',   // 45 000 FCFA × 3
+  '1x': 'prd_hbt9urwj',   // paiement en une fois, accès à vie
+  '2x': 'prd_3ecdmzhc',   // 50 000 FCFA × 2
   '1x200': 'prd_b4ip13ur', // ancienne offre à 200 000 (liens encore en circulation)
 };
 
@@ -31,7 +32,9 @@ export async function POST(req: NextRequest) {
   const name = (body.name ?? '').trim().slice(0, 80);
   const phone = (body.phone ?? '').replace(/\D/g, '');
   const country = (body.country ?? 'BJ').toUpperCase().slice(0, 2);
-  const plan: Plan = body.plan === '3x' ? '3x' : body.plan === '1x200' ? '1x200' : '1x';
+  // '3x' = ancienne valeur encore envoyée par une page restée ouverte : même produit, désormais en 2 fois.
+  const plan: Plan =
+    body.plan === '2x' || body.plan === '3x' ? '2x' : body.plan === '1x200' ? '1x200' : '1x';
 
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
     return NextResponse.json({ error: 'Entre une adresse e-mail valide.' }, { status: 400 });

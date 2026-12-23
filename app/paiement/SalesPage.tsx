@@ -92,12 +92,12 @@ const OFFRES: Offre[] = [
     detail: 'Paiement en une fois · 5 bonus premium + les 10 premiers bonus',
   },
   {
-    plan: '3x',
+    plan: '2x',
     produit: 'prd_3ecdmzhc',
-    bouton: 'Rejoindre l’école des freelances en 3x',
-    montant: 45000,
-    titre: 'Paiement en trois fois',
-    detail: 'Paiement en 3 fois · accès direct à l’incubateur et aux 10 premiers bonus',
+    bouton: 'Rejoindre l’école des freelances en 2x',
+    montant: 50000,
+    titre: 'Paiement en deux fois',
+    detail: 'Paiement en 2 fois · accès direct à l’incubateur et aux 10 premiers bonus',
   },
 ];
 
