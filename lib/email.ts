@@ -401,6 +401,43 @@ export async function sendLoginReminderEmailDetailed(to: string): Promise<{ ok: 
 }
 
 /**
+ * Rappel d'accès envoyé à la main : la personne a payé mais dit ne pas avoir
+ * reçu ses accès malgré nos e-mails. Deux cas : son compte existe déjà (elle doit
+ * se connecter) ou pas encore (elle doit le créer avec cette adresse exacte).
+ */
+export async function sendAccessHelpEmail(
+  to: string,
+  prenom: string,
+  aUnCompte: boolean
+): Promise<{ ok: boolean; error?: string }> {
+  const bonjour = prenom ? `Bonjour ${escapeHtml(prenom.split(/\s+/)[0])},` : 'Bonjour,';
+  const intro = `${bonjour}<br/><br/>
+    Il semble que tu n'aies toujours pas réussi à entrer dans le programme malgré nos précédents e-mails.
+    Si tu reçois celui-ci, bonne nouvelle : <b>ton paiement est bien enregistré et ton accès est actif</b>.<br/><br/>`;
+  const etapes = aUnCompte
+    ? `<b>Ton compte existe déjà</b> avec cette adresse. Pour entrer :<br/><br/>
+       1. Clique sur le bouton ci-dessous.<br/>
+       2. Saisis ton adresse <b>${escapeHtml(to)}</b>.<br/>
+       3. Saisis le mot de passe que tu as choisi en créant ton compte.<br/><br/>
+       Mot de passe oublié ? Réponds simplement à cet e-mail : l'équipe te le réinitialise.`
+    : `Il te reste une seule étape, créer ton compte :<br/><br/>
+       1. Clique sur le bouton ci-dessous.<br/>
+       2. Inscris-toi avec cette adresse exactement : <b>${escapeHtml(to)}</b>.<br/>
+       3. Choisis un mot de passe : tu entres directement dans le programme.<br/><br/>
+       Un souci ? Réponds simplement à cet e-mail, l'équipe te débloque.`;
+  return sendDetailed(
+    to,
+    'Tes accès à L’École des Freelances — voici comment entrer',
+    confirmTemplate(
+      'Ton accès t’attend ✅',
+      intro + etapes,
+      aUnCompte ? 'Me connecter →' : 'Créer mon compte →',
+      `${SITE_URL}/${aUnCompte ? 'connexion' : 'inscription'}`
+    )
+  );
+}
+
+/**
  * Relance « panier non finalisé » : la personne a rempli notre formulaire mais
  * le paiement n'est jamais arrivé. Chariow ne nous signale que les ventes
  * RÉUSSIES : impossible de savoir si elle a abandonné ou si le paiement a
