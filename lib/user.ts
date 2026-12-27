@@ -1,4 +1,6 @@
 import { cache } from 'react';
+import { cookies } from 'next/headers';
+import { PREVIEW_COOKIE } from '@/lib/space';
 import { createClient } from '@/lib/supabase/server';
 import { prettyName } from '@/lib/format';
 import { SUPABASE_JWKS } from '@/lib/supabase/jwks';
@@ -78,6 +80,11 @@ export const getMySpace = cache(async (): Promise<'full' | 'formation' | null> =
   if (a?.active !== true) return null;
   return a.space === 'formation' ? 'formation' : 'full';
 });
+
+/** Aperçu admin de l'espace « formation seule » activé sur ce navigateur ? */
+export function isFormationPreview(): boolean {
+  return cookies().get(PREVIEW_COOKIE)?.value === 'formation';
+}
 
 /** Clés des tâches d'objectif complétées par l'utilisateur connecté. */
 export async function getMyTaskKeys(): Promise<string[]> {

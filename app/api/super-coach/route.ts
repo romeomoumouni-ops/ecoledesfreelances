@@ -1,3 +1,5 @@
+import { cookies } from 'next/headers';
+import { PREVIEW_COOKIE } from '@/lib/space';
 import { NextRequest, NextResponse } from 'next/server';
 import Anthropic from '@anthropic-ai/sdk';
 import { createClient } from '@/lib/supabase/server';
@@ -184,7 +186,8 @@ export async function POST(req: NextRequest) {
   if (acc?.active !== true) {
     return NextResponse.json({ error: 'Accès inactif.' }, { status: 403 });
   }
-  const formationOnly = acc.space === 'formation';
+  // (ou aperçu admin de cet espace : mêmes réponses qu'à un acheteur)
+  const formationOnly = acc.space === 'formation' || cookies().get(PREVIEW_COOKIE)?.value === 'formation';
 
   let body: { message?: string };
   try {

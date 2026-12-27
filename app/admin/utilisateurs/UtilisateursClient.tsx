@@ -715,6 +715,10 @@ function FormationList({
           communauté ni les coachs. Elle se connecte sur sa page à part :{' '}
           <b className="text-ink">lecoledesfreelances.com/mes-cours</b>.
         </p>
+        {/* Lien classique : la route active l'aperçu puis ouvre le tableau de bord réduit */}
+        <a href="/api/apercu-formation" className="btn-outline mb-3 inline-flex text-xs">
+          Voir cet espace comme un acheteur →
+        </a>
         <div className="flex flex-col gap-2 sm:flex-row">
           <input
             type="email"

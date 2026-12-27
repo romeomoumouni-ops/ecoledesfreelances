@@ -245,3 +245,13 @@ Offre **sans accompagnement** : la personne achète uniquement la formation.
 - **Paiement Chariow** : prêt mais **aucun produit branché**. Le jour où le produit existe : ajouter son identifiant dans `FORMATION_PRODUCTS` (`app/api/webhooks/chariow/route.ts`) et l'ajouter au Pulse.
 - **E-mails collectifs** (messagerie admin, boost du lundi) : les comptes « formation seule » en sont exclus.
 - **Passage à l'accompagnement** : dès qu'un accès complet existe pour la même adresse, le compte bascule tout seul sur la plateforme complète (même identifiant).
+
+### Aperçu admin de l'espace formation (27 décembre 2026)
+
+Un admin a toujours l'accès complet : en se connectant sur `/mes-cours` il retombait sur sa plateforme habituelle. Désormais :
+- `/api/apercu-formation` (admins seulement) pose le cookie `edf_apercu=formation` (12 h) ; `?off=1` le retire.
+- Un admin qui se connecte sur `/mes-cours`, ou qui ouvre `/mes-cours` déjà connecté, passe par cette route → il voit l'espace exactement comme un acheteur (menu réduit, pas de lien admin, pages d'accompagnement fermées par le middleware) avec un bandeau jaune « Quitter l'aperçu ».
+- Bouton « Voir cet espace comme un acheteur » dans Admin → Utilisateurs → Formation seule.
+- Le cookie ne fait que restreindre : posé à la main par un élève, il lui retire des pages, il n'en ouvre aucune.
+- Correctif au passage : sur `/acces`, le mémo d'accès (10 min) n'est plus cru → plus de boucle de redirections quand un accès vient d'être retiré.
+

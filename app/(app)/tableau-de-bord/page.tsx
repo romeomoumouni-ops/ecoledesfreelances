@@ -3,7 +3,7 @@ export const dynamic = 'force-dynamic';
 import Link from 'next/link';
 import { PageHeader, StatCard, CourseCard, EmptyState } from '@/components/UI';
 import { getCourses, getLiveSessions } from '@/lib/db';
-import { getCurrentProfile, getMyTaskKeys, getMySpace } from '@/lib/user';
+import { getCurrentProfile, getMyTaskKeys, getMySpace, isFormationPreview } from '@/lib/user';
 import { scoreFromKeys, OBJECTIVE_TARGET } from '@/lib/tasks';
 import { IconBook, IconLive, IconTarget, IconArrowRight } from '@/components/Icons';
 import IntroVideo from '@/components/IntroVideo';
@@ -21,7 +21,8 @@ export default async function DashboardPage({ searchParams }: { searchParams?: {
   ]);
   // Espace « formation seule » : ni lives, ni place offerte, ni vidéo de
   // présentation de l'accompagnement.
-  const formationOnly = space === 'formation' && !profile?.is_admin;
+  // (ou aperçu admin de cet espace)
+  const formationOnly = space === 'formation' || isFormationPreview();
 
   const firstName = (profile?.full_name || 'Membre').split(' ')[0];
   const score = scoreFromKeys(taskKeys);

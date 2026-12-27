@@ -9,6 +9,7 @@ import Topbar from './Topbar';
 // import DeviceGuard from './DeviceGuard'; // limite des 3 appareils retirée — trop de blocages à tort (l'identifiant d'appareil sautait au nettoyage du navigateur)
 import TranchePayBanner, { type Installment } from './TranchePayBanner';
 import { FormationOnlyProvider } from './SpaceContext';
+import { PREVIEW_OFF } from '@/lib/space';
 
 export type ShellProfile = {
   id: string;
@@ -31,6 +32,7 @@ export default function AppShell({
   communauteUnread = 0,
   installment = null,
   formationOnly = false,
+  formationPreview = false,
 }: {
   children: React.ReactNode;
   profile: ShellProfile;
@@ -41,6 +43,8 @@ export default function AppShell({
   installment?: Installment | null;
   /** Compte « formation seule » : pas d'accompagnement (coachs, lives, suivi, communauté). */
   formationOnly?: boolean;
+  /** Aperçu admin de l'espace « formation seule » (bandeau pour en sortir). */
+  formationPreview?: boolean;
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [unread, setUnread] = useState(contactUnread);
@@ -128,6 +132,15 @@ export default function AppShell({
         formationOnly={formationOnly}
       />
       <div className="lg:pl-[264px]">
+        {formationPreview && (
+          <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 bg-amber-300 px-4 py-2 text-center text-xs font-semibold text-ink">
+            <span>Aperçu — tu vois l&apos;espace « formation seule » comme un acheteur.</span>
+            {/* Lien classique (pas <Link>) : la route retire l'aperçu puis recharge la plateforme complète */}
+            <a href={PREVIEW_OFF} className="rounded-md bg-ink px-2.5 py-1 font-bold text-white">
+              Quitter l&apos;aperçu
+            </a>
+          </div>
+        )}
         <Topbar
           onMenu={() => setMenuOpen(true)}
           profile={profile}

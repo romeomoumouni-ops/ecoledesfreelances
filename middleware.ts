@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { createServerClient } from '@supabase/ssr';
 import { SUPABASE_JWKS } from '@/lib/supabase/jwks';
-import { FORMATION_LOGIN, SPACE_COOKIE, isFormationPath } from '@/lib/space';
+import { FORMATION_LOGIN, PREVIEW_COOKIE, PREVIEW_ON, SPACE_COOKIE, isFormationPath } from '@/lib/space';
 
 // /mes-cours = page de connexion de l'espace « formation seule ».
 const AUTH_PATHS = ['/connexion', '/inscription', FORMATION_LOGIN];
@@ -89,7 +89,11 @@ export async function middleware(request: NextRequest) {
   let access: Access = null;
   let rememberAccess: string | null = null;
   if (user && !isPublic && !skipAccess) {
-    const memo = await accessCookieSpace(request.cookies.get(ACCESS_COOKIE)?.value, user.id);
+    // Sur /acces (écran de blocage), on ne se fie jamais au mémo : un accès
+    // retiré depuis moins de 10 min renvoyait vers le tableau de bord, qui
+    // renvoyait ici → boucle de redirections. On redemande à la base.
+    const memo =
+      path === '/acces' ? null : await accessCookieSpace(request.cookies.get(ACCESS_COOKIE)?.value, user.id);
     if (memo) {
       access = { active: true, space: memo };
     } else {
@@ -124,9 +128,13 @@ export async function middleware(request: NextRequest) {
   }
 
   // Déjà connecté → pas la peine de revoir connexion/inscription
+  // Exception : /mes-cours ouvert par un compte déjà connecté → un admin y
+  // bascule en APERÇU de l'espace « formation seule » (la route vérifie le
+  // rôle ; un élève est simplement renvoyé à son tableau de bord).
   if (user && isAuthPage) {
     const url = request.nextUrl.clone();
-    url.pathname = '/tableau-de-bord';
+    url.search = '';
+    url.pathname = path === FORMATION_LOGIN || path.startsWith(FORMATION_LOGIN + '/') ? PREVIEW_ON : '/tableau-de-bord';
     return NextResponse.redirect(url);
   }
 
@@ -135,7 +143,10 @@ export async function middleware(request: NextRequest) {
   // page (lives, suivi, communauté, coachs, admin…) renvoie au tableau de bord
   // AVANT tout rendu : rien de l'accompagnement n'est calculé ni exposé.
   const formationOnly = !!user && access?.active === true && access.space === 'formation';
-  if (formationOnly && !isAuthPage && path !== '/acces' && !skipAccess && !isFormationPath(path)) {
+  // Aperçu admin : même liste blanche qu'un vrai acheteur (admin compris),
+  // pour voir la plateforme exactement comme lui. « Quitter l'aperçu » = route API.
+  const preview = !!user && access?.active === true && request.cookies.get(PREVIEW_COOKIE)?.value === 'formation';
+  if ((formationOnly || preview) && !isAuthPage && path !== '/acces' && !skipAccess && !isFormationPath(path)) {
     const url = request.nextUrl.clone();
     url.pathname = '/tableau-de-bord';
     url.search = '';
@@ -218,6 +229,10 @@ export async function middleware(request: NextRequest) {
       path: '/',
       maxAge: ACCESS_TTL_MS / 1000,
     });
+  }
+  // Accès constaté inactif : on efface le mémo « accès actif » encore en place.
+  if (user && path === '/acces' && access?.active !== true && request.cookies.get(ACCESS_COOKIE)) {
+    response.cookies.delete(ACCESS_COOKIE);
   }
   // Mémo de l'espace (pour renvoyer vers la bonne page de connexion plus tard).
   const spaceMemo = request.cookies.get(SPACE_COOKIE)?.value;

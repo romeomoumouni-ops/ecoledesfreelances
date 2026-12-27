@@ -2,7 +2,7 @@ import { redirect } from 'next/navigation';
 import AppShell from '@/components/AppShell';
 import OnboardingModal from '@/components/OnboardingModal';
 import { ONBOARDING_SINCE } from '@/lib/onboarding';
-import { getCurrentProfile, getMySpace } from '@/lib/user';
+import { getCurrentProfile, getMySpace, isFormationPreview } from '@/lib/user';
 import { createClient } from '@/lib/supabase/server';
 
 export const dynamic = 'force-dynamic';
@@ -58,13 +58,22 @@ export default async function AppGroupLayout({ children }: { children: React.Rea
     }
   }
 
+  // Aperçu admin : un compte à accès complet voit l'espace « formation seule »
+  // exactement comme un acheteur (menu réduit, sans lien admin), avec un
+  // bandeau pour en sortir.
+  const formationPreview = !formationOnly && isFormationPreview();
+  if (formationPreview) {
+    formationOnly = true;
+    installment = null;
+  }
+
   const contactUnread = formationOnly ? 0 : shell?.contact_unread ?? 0;
   const suiviUnread = formationOnly ? 0 : shell?.suivi_unread ?? 0;
   const communauteUnread = formationOnly ? 0 : shell?.communaute_unread ?? 0;
   // Questionnaire d'accueil : nouveaux comptes (créés après le lancement) qui
   // n'ont pas encore répondu. Jamais pour les admins.
   // Pas pour la formation seule non plus (le questionnaire parle de l'accompagnement).
-  const needsOnboarding = !profile.is_admin && !formationOnly && !!shell?.needs_onboarding;
+  const needsOnboarding = !profile.is_admin && !formationOnly && !isFormationPreview() && !!shell?.needs_onboarding;
   // Cloche = annonces de l'équipe + interactions personnelles (like/commentaire/réponse)
   const notifUnread = formationOnly ? 0 : (shell?.ann_unread ?? 0) + (shell?.perso_unread ?? 0);
 
@@ -76,7 +85,7 @@ export default async function AppGroupLayout({ children }: { children: React.Rea
         handle: profile.handle,
         email: profile.email,
         avatarUrl: profile.avatar_url,
-        isAdmin: profile.is_admin,
+        isAdmin: profile.is_admin && !formationPreview,
       }}
       contactUnread={contactUnread}
       suiviUnread={suiviUnread}
@@ -84,6 +93,7 @@ export default async function AppGroupLayout({ children }: { children: React.Rea
       communauteUnread={communauteUnread}
       installment={installment}
       formationOnly={formationOnly}
+      formationPreview={formationPreview}
     >
       {needsOnboarding && <OnboardingModal userId={profile.id} firstName={profile.full_name.split(' ')[0]} />}
       {children}

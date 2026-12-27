@@ -45,6 +45,19 @@ export default function AuthForm({ space }: { space?: 'formation' } = {}) {
     return n && n.startsWith('/') && !n.startsWith('//') ? n : '/tableau-de-bord';
   }
 
+  // Entrée dans l'appli après connexion. Depuis /mes-cours, on passe par la
+  // route d'aperçu : un admin y bascule sur la vue « formation seule » (pour
+  // voir ce que voient les acheteurs) ; tout autre compte va à sa destination.
+  function enter() {
+    const dest = destination();
+    if (formation) {
+      window.location.assign(`/api/apercu-formation?next=${encodeURIComponent(dest)}`);
+      return;
+    }
+    router.replace(dest);
+    router.refresh();
+  }
+
   // Si un facteur 2FA vérifié existe, on lance un challenge et on passe à l'étape code.
   async function maybeRequireMfa(): Promise<boolean> {
     const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
@@ -75,8 +88,7 @@ export default function AuthForm({ space }: { space?: 'formation' } = {}) {
         setLoading(false);
         return; // on attend le code 2FA
       }
-      router.replace(destination());
-      router.refresh();
+      enter();
     } catch (err) {
       setError(translateError(err));
     } finally {
@@ -99,8 +111,7 @@ export default function AuthForm({ space }: { space?: 'formation' } = {}) {
       setLoading(false);
       return;
     }
-    router.replace(destination());
-    router.refresh();
+    enter();
   }
 
   async function handleSignup() {
@@ -148,8 +159,7 @@ export default function AuthForm({ space }: { space?: 'formation' } = {}) {
       if (signErr) throw signErr;
 
       if (data.session) {
-        router.replace(destination());
-        router.refresh();
+        enter();
       } else {
         setMessage(
           'Compte créé. Vérifiez votre boîte mail pour confirmer votre adresse, puis connectez-vous.'
