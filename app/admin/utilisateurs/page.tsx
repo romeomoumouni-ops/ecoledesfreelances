@@ -25,6 +25,12 @@ export type AccesManuel = {
   source: string | null;
   created_at: string;
 };
+export type AccesFormation = {
+  email: string;
+  source: string;
+  amount: number | null;
+  created_at: string;
+};
 // (types importés par UtilisateursClient)
 
 export default async function AdminUsersPage() {
@@ -66,9 +72,17 @@ export default async function AdminUsersPage() {
     .select('email, source, created_at')
     .order('created_at', { ascending: false });
 
+  // Accès « formation seule » (espace /mes-cours : cours sans accompagnement)
+  const { data: formations } = await supabase
+    .from('formation_grants')
+    .select('email, source, amount, created_at')
+    .order('created_at', { ascending: false })
+    .limit(1000);
+
   return (
     <UtilisateursClient
       meId={user?.id ?? ''}
+      formations={(formations ?? []) as AccesFormation[]}
       membres={(profiles ?? []) as Membre[]}
       acces={acces}
       manuels={(manuels ?? []) as AccesManuel[]}

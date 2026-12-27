@@ -1,8 +1,10 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { createServerClient } from '@supabase/ssr';
 import { SUPABASE_JWKS } from '@/lib/supabase/jwks';
+import { FORMATION_LOGIN, SPACE_COOKIE, isFormationPath } from '@/lib/space';
 
-const AUTH_PATHS = ['/connexion', '/inscription'];
+// /mes-cours = page de connexion de l'espace « formation seule ».
+const AUTH_PATHS = ['/connexion', '/inscription', FORMATION_LOGIN];
 // Pages publiques accessibles SANS compte (page de vente, assistant d'accès ; /support redirige vers /assistance).
 const PUBLIC_PATHS = ['/paiement', '/support', '/assistance'];
 // Pages qui demandent un compte mais PAS d'accès payé actif (feedback temporaire).
@@ -29,12 +31,15 @@ async function hmac(data: string): Promise<string | null> {
   return Array.from(new Uint8Array(sig), (b) => b.toString(16).padStart(2, '0')).join('');
 }
 
-async function accessCookieValid(value: string | undefined, uid: string): Promise<boolean> {
-  if (!value) return false;
-  const [id, exp, sig] = value.split('.');
-  if (id !== uid || !exp || !sig || Number(exp) < Date.now()) return false;
-  const expected = await hmac(`${id}.${exp}`);
-  return !!expected && expected === sig;
+// Le mémo porte aussi l'espace du compte : f = accès complet, c = formation
+// seule (cours sans accompagnement). Signé → impossible de se « promouvoir ».
+async function accessCookieSpace(value: string | undefined, uid: string): Promise<'full' | 'formation' | null> {
+  if (!value) return null;
+  const [id, exp, scope, sig] = value.split('.');
+  if (id !== uid || !exp || !sig || (scope !== 'f' && scope !== 'c') || Number(exp) < Date.now()) return null;
+  const expected = await hmac(`${id}.${exp}.${scope}`);
+  if (!expected || expected !== sig) return null;
+  return scope === 'c' ? 'formation' : 'full';
 }
 
 export async function middleware(request: NextRequest) {
@@ -73,7 +78,7 @@ export async function middleware(request: NextRequest) {
   // Compte vérifié SUR PLACE (signature du jeton contrôlée avec la clé publique
   // Supabase) : plus d'aller-retour vers le serveur d'authentification.
   // Le jeton expiré est rafraîchi automatiquement au passage.
-  type Access = { active?: boolean } | null;
+  type Access = { active?: boolean; space?: string } | null;
   const { data: claimsData, error: claimsError } = await supabase.auth.getClaims(undefined, { keys: SUPABASE_JWKS });
   let uid = (claimsData?.claims?.sub as string | undefined) ?? null;
   // Filet de sécurité : vérification locale impossible → on demande au serveur.
@@ -84,14 +89,19 @@ export async function middleware(request: NextRequest) {
   let access: Access = null;
   let rememberAccess: string | null = null;
   if (user && !isPublic && !skipAccess) {
-    if (await accessCookieValid(request.cookies.get(ACCESS_COOKIE)?.value, user.id)) {
-      access = { active: true };
+    const memo = await accessCookieSpace(request.cookies.get(ACCESS_COOKIE)?.value, user.id);
+    if (memo) {
+      access = { active: true, space: memo };
     } else {
-      access = (await supabase.rpc('get_my_access')).data as Access;
+      // get_my_space = accès complet (get_my_access) OU, à défaut, formation seule.
+      // Si cet appel échoue, on retombe sur l'accès complet seul (rien ne s'ouvre à tort).
+      const sp = await supabase.rpc('get_my_space');
+      access = sp.error ? ((await supabase.rpc('get_my_access')).data as Access) : (sp.data as Access);
       if (access?.active === true) {
         const exp = String(Date.now() + ACCESS_TTL_MS);
-        const sig = await hmac(`${user.id}.${exp}`);
-        if (sig) rememberAccess = `${user.id}.${exp}.${sig}`;
+        const scope = access.space === 'formation' ? 'c' : 'f';
+        const sig = await hmac(`${user.id}.${exp}.${scope}`);
+        if (sig) rememberAccess = `${user.id}.${exp}.${scope}.${sig}`;
       }
     }
   }
@@ -106,7 +116,8 @@ export async function middleware(request: NextRequest) {
   // (ex. lien partagé vers une publication : /post/xyz).
   if (!user && !isAuthPage) {
     const url = request.nextUrl.clone();
-    url.pathname = '/connexion';
+    // Navigateur d'un élève « formation seule » → sa propre page de connexion.
+    url.pathname = request.cookies.get(SPACE_COOKIE)?.value === 'formation' ? FORMATION_LOGIN : '/connexion';
     url.search = '';
     if (path !== '/' && path !== '/tableau-de-bord') url.searchParams.set('next', path);
     return NextResponse.redirect(url);
@@ -116,6 +127,18 @@ export async function middleware(request: NextRequest) {
   if (user && isAuthPage) {
     const url = request.nextUrl.clone();
     url.pathname = '/tableau-de-bord';
+    return NextResponse.redirect(url);
+  }
+
+  // Compte « formation seule » : uniquement les cours, le tableau de bord,
+  // l'objectif, le Super Coach, AI Post Maker et les opportunités. Toute autre
+  // page (lives, suivi, communauté, coachs, admin…) renvoie au tableau de bord
+  // AVANT tout rendu : rien de l'accompagnement n'est calculé ni exposé.
+  const formationOnly = !!user && access?.active === true && access.space === 'formation';
+  if (formationOnly && !isAuthPage && path !== '/acces' && !skipAccess && !isFormationPath(path)) {
+    const url = request.nextUrl.clone();
+    url.pathname = '/tableau-de-bord';
+    url.search = '';
     return NextResponse.redirect(url);
   }
 
@@ -195,6 +218,19 @@ export async function middleware(request: NextRequest) {
       path: '/',
       maxAge: ACCESS_TTL_MS / 1000,
     });
+  }
+  // Mémo de l'espace (pour renvoyer vers la bonne page de connexion plus tard).
+  const spaceMemo = request.cookies.get(SPACE_COOKIE)?.value;
+  if (formationOnly && spaceMemo !== 'formation') {
+    response.cookies.set(SPACE_COOKIE, 'formation', {
+      httpOnly: true,
+      secure: true,
+      sameSite: 'lax',
+      path: '/',
+      maxAge: 60 * 60 * 24 * 365,
+    });
+  } else if (!formationOnly && access?.active === true && spaceMemo) {
+    response.cookies.delete(SPACE_COOKIE); // passé à l'accompagnement complet
   }
   return response;
 }

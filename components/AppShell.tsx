@@ -8,6 +8,7 @@ import Sidebar from './Sidebar';
 import Topbar from './Topbar';
 // import DeviceGuard from './DeviceGuard'; // limite des 3 appareils retirée — trop de blocages à tort (l'identifiant d'appareil sautait au nettoyage du navigateur)
 import TranchePayBanner, { type Installment } from './TranchePayBanner';
+import { FormationOnlyProvider } from './SpaceContext';
 
 export type ShellProfile = {
   id: string;
@@ -29,6 +30,7 @@ export default function AppShell({
   notifUnread = 0,
   communauteUnread = 0,
   installment = null,
+  formationOnly = false,
 }: {
   children: React.ReactNode;
   profile: ShellProfile;
@@ -37,6 +39,8 @@ export default function AppShell({
   notifUnread?: number;
   communauteUnread?: number;
   installment?: Installment | null;
+  /** Compte « formation seule » : pas d'accompagnement (coachs, lives, suivi, communauté). */
+  formationOnly?: boolean;
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [unread, setUnread] = useState(contactUnread);
@@ -59,6 +63,8 @@ export default function AppShell({
 
   // Temps réel : nouvelle réponse coach, suivi ou notification → pastille immédiate
   useEffect(() => {
+    // Formation seule : aucune messagerie ni communauté à écouter.
+    if (formationOnly) return;
     const supabase = createClient();
     void ensureRealtimeAuth();
     const channel = supabase
@@ -106,9 +112,10 @@ export default function AppShell({
     return () => {
       supabase.removeChannel(channel);
     };
-  }, [profile.id, pathname]);
+  }, [profile.id, pathname, formationOnly]);
 
   return (
+    <FormationOnlyProvider value={formationOnly}>
     <div className="min-h-screen bg-surface">
       {/* <DeviceGuard /> — retiré : e-mail + mot de passe suffisent désormais */}
       <Sidebar
@@ -118,9 +125,16 @@ export default function AppShell({
         contactUnread={unread}
         suiviUnread={suivi}
         communauteUnread={commu}
+        formationOnly={formationOnly}
       />
       <div className="lg:pl-[264px]">
-        <Topbar onMenu={() => setMenuOpen(true)} profile={profile} contactUnread={unread} notifUnread={notif} />
+        <Topbar
+          onMenu={() => setMenuOpen(true)}
+          profile={profile}
+          contactUnread={unread}
+          notifUnread={notif}
+          formationOnly={formationOnly}
+        />
         <main className="mx-auto max-w-content px-4 py-6 sm:px-8 sm:py-10">
           {installment && !TRANCHE_HIDDEN.some((p) => pathname.startsWith(p)) && (
             <TranchePayBanner installment={installment} />
@@ -129,5 +143,6 @@ export default function AppShell({
         </main>
       </div>
     </div>
+    </FormationOnlyProvider>
   );
 }

@@ -162,6 +162,38 @@ export async function sendWelcomeEmailDetailed(to: string): Promise<{ ok: boolea
   return sendDetailed(to, subject, html);
 }
 
+/**
+ * Bienvenue dans l'espace « formation seule » (cours sans accompagnement) :
+ * la personne crée son compte sur SA page de connexion, /mes-cours.
+ */
+export async function sendFormationWelcomeEmail(
+  to: string,
+  aUnCompte = false
+): Promise<{ ok: boolean; error?: string }> {
+  const body = aUnCompte
+    ? `Ton paiement a bien été reçu et ton accès à <b>la formation</b> est activé.<br/><br/>
+       Tu as déjà un compte avec cette adresse : connecte-toi avec <b>ton adresse e-mail</b> et
+       <b>ton mot de passe habituel</b> pour retrouver tes cours.`
+    : `Ton paiement a bien été reçu et ton accès à <b>la formation</b> est activé.<br/><br/>
+       Il ne te reste qu'une étape : <b>créer ton compte</b>.<br/><br/>
+       1. Clique sur le bouton ci-dessous.<br/>
+       2. Saisis <b>cette adresse e-mail</b> (celle que tu as utilisée pour payer) et choisis un mot de passe.<br/>
+       3. Clique sur « Créer mon compte ».<br/><br/>
+       🔒 <b>Note et conserve bien ton mot de passe</b> : tu en auras besoin à chaque connexion.<br/><br/>
+       Tu y trouveras tous les cours en vidéo, ton tableau de bord, ton objectif, le Super Coach Roméo,
+       AI Post Maker et les opportunités de missions.`;
+  return sendDetailed(
+    to,
+    'Ton accès à la formation de L’École des Freelances est confirmé ✅',
+    confirmTemplate(
+      'Bienvenue 🎉 Ta formation t’attend',
+      body,
+      aUnCompte ? 'Me connecter →' : 'Créer mon compte →',
+      `${SITE_URL}/mes-cours`
+    )
+  );
+}
+
 /** Gabarit commun aux e-mails de confirmation de paiement (marque École). */
 function confirmTemplate(title: string, body: string, ctaLabel: string, ctaHref: string): string {
   return `

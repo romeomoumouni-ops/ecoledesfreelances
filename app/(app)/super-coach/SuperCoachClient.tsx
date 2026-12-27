@@ -8,6 +8,7 @@ import RichText from '@/components/RichText';
 import CoachMarkdown from '@/components/CoachMarkdown';
 import Avatar from '@/components/Avatar';
 import { IconSparkle, IconArrowRight } from '@/components/Icons';
+import { useFormationOnly } from '@/components/SpaceContext';
 
 type Msg = { role: 'user' | 'assistant'; content: string };
 
@@ -142,6 +143,8 @@ export default function SuperCoachClient({
   history: Msg[];
   remaining: number;
 }) {
+  // Espace « formation seule » : pas de coachs ni de suivi à mentionner.
+  const formationOnly = useFormationOnly();
   const [messages, setMessages] = useState<Msg[]>(history);
   const [input, setInput] = useState('');
   const [busy, setBusy] = useState(false);
@@ -232,15 +235,17 @@ export default function SuperCoachClient({
             </span>
           </p>
           <p className="text-xs text-muted">
-            Réponses immédiates, 24h/24 — plus rapide que les coachs (tu as droit à 15 questions gratuites).
+            {formationOnly
+              ? 'Réponses immédiates, 24h/24 (tu as droit à 15 questions gratuites).'
+              : 'Réponses immédiates, 24h/24 — plus rapide que les coachs (tu as droit à 15 questions gratuites).'}
           </p>
         </div>
       </div>
 
       <p className="mb-4 rounded-lg border border-line bg-white px-3.5 py-2.5 text-xs leading-relaxed text-muted">
         Tu parles à une <b className="text-ink">super IA entraînée sur les connaissances de Roméo</b> (cours,
-        méthodes, conseils). Elle te répond instantanément. Pour parler à un humain, passe par « Contacter
-        les coachs » ou le « Suivi hebdomadaire ».
+        méthodes, conseils). Elle te répond instantanément.
+        {!formationOnly && ' Pour parler à un humain, passe par « Contacter les coachs » ou le « Suivi hebdomadaire ».'}
       </p>
 
       {/* Fil de discussion */}
@@ -334,7 +339,9 @@ export default function SuperCoachClient({
         </div>
         <p className="mt-1.5 text-center text-[11px] text-muted">
           {left >= 9999
-            ? 'Le Super Coach est une IA : pour une réponse personnalisée, passe par le suivi hebdomadaire.'
+            ? formationOnly
+              ? 'Le Super Coach est une IA entraînée sur les méthodes de Roméo.'
+              : 'Le Super Coach est une IA : pour une réponse personnalisée, passe par le suivi hebdomadaire.'
             : `Questions IA restantes : ${left} · Les salutations ne comptent pas · Recharge : 1 500 FCFA = 15 questions`}
         </p>
       </div>

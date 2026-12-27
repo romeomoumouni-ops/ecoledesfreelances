@@ -13,7 +13,7 @@ import Avatar from '@/components/Avatar';
 import { Badge } from '@/components/UI';
 import { IconPen, IconX, IconCheck, IconPlus, IconChevronRight, IconSparkle } from '@/components/Icons';
 import RichText from '@/components/RichText';
-import type { Membre, AccesDonne, AccesManuel } from './page';
+import type { Membre, AccesDonne, AccesManuel, AccesFormation } from './page';
 
 const supabase = createClient();
 
@@ -47,14 +47,16 @@ export default function UtilisateursClient({
   membres,
   acces,
   manuels,
+  formations,
 }: {
   meId: string;
   membres: Membre[];
   acces: AccesDonne[];
   manuels: AccesManuel[];
+  formations: AccesFormation[];
 }) {
   const router = useRouter();
-  const [tab, setTab] = useState<'membres' | 'acces' | 'manuels'>('membres');
+  const [tab, setTab] = useState<'membres' | 'acces' | 'manuels' | 'formation'>('membres');
   const [query, setQuery] = useState('');
   const [err, setErr] = useState<string | null>(null);
 
@@ -82,6 +84,12 @@ export default function UtilisateursClient({
     () => manuels.filter((m) => !q || m.email.toLowerCase().includes(q)),
     [manuels, q]
   );
+  const formationsFiltrees = useMemo(
+    () => formations.filter((f) => !q || f.email.toLowerCase().includes(q)),
+    [formations, q]
+  );
+  // E-mails « formation seule » (pour l'étiquette dans la fiche d'un membre).
+  const formationEmails = useMemo(() => new Set(formations.map((f) => f.email.toLowerCase())), [formations]);
 
   return (
     <>
@@ -91,7 +99,7 @@ export default function UtilisateursClient({
       </p>
 
       {/* Onglets */}
-      <div className="mb-4 flex gap-2">
+      <div className="mb-4 flex flex-wrap gap-2">
         <button
           onClick={() => setTab('membres')}
           className={`chip px-4 py-2.5 text-sm transition ${
@@ -116,6 +124,14 @@ export default function UtilisateursClient({
         >
           Donner un accès manuellement ({manuels.length.toLocaleString('fr-FR')})
         </button>
+        <button
+          onClick={() => setTab('formation')}
+          className={`chip px-4 py-2.5 text-sm transition ${
+            tab === 'formation' ? 'bg-ink text-white' : 'border border-line bg-white text-muted hover:text-ink'
+          }`}
+        >
+          Formation seule ({formations.length.toLocaleString('fr-FR')})
+        </button>
       </div>
 
       {err && <p className="mb-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-600">{err}</p>}
@@ -128,9 +144,18 @@ export default function UtilisateursClient({
       />
 
       {tab === 'membres' ? (
-        <MembresList meId={meId} list={membresFiltres} acces={acces} onError={fail} onChange={() => router.refresh()} />
+        <MembresList
+          meId={meId}
+          list={membresFiltres}
+          acces={acces}
+          formationEmails={formationEmails}
+          onError={fail}
+          onChange={() => router.refresh()}
+        />
       ) : tab === 'acces' ? (
         <AccesList list={accesFiltres} onError={fail} onChange={() => router.refresh()} />
+      ) : tab === 'formation' ? (
+        <FormationList list={formationsFiltrees} onError={fail} onChange={() => router.refresh()} />
       ) : (
         <ManuelsList
           list={manuelsFiltres}
@@ -148,12 +173,14 @@ function MembresList({
   meId,
   list,
   acces,
+  formationEmails,
   onError,
   onChange,
 }: {
   meId: string;
   list: Membre[];
   acces: AccesDonne[];
+  formationEmails: Set<string>;
   onError: (e: unknown) => void;
   onChange: () => void;
 }) {
@@ -256,7 +283,13 @@ function MembresList({
         </div>
       )}
 
-      {detail && <UserDetailModal membre={detail} onClose={() => setDetail(null)} />}
+      {detail && (
+        <UserDetailModal
+          membre={detail}
+          formation={!!detail.email && formationEmails.has(detail.email.toLowerCase())}
+          onClose={() => setDetail(null)}
+        />
+      )}
     </>
   );
 }
@@ -294,7 +327,16 @@ function fmtDateTime(iso: string | null) {
   });
 }
 
-function UserDetailModal({ membre, onClose }: { membre: Membre; onClose: () => void }) {
+function UserDetailModal({
+  membre,
+  formation = false,
+  onClose,
+}: {
+  membre: Membre;
+  /** A acheté la formation seule (espace /mes-cours, sans accompagnement). */
+  formation?: boolean;
+  onClose: () => void;
+}) {
   const [data, setData] = useState<UserProfile | null>(null);
   const [loading, setLoading] = useState(true);
   const [devices, setDevices] = useState<number | null>(null);
@@ -347,10 +389,12 @@ function UserDetailModal({ membre, onClose }: { membre: Membre; onClose: () => v
   const counts = data?.info.counts ?? {};
   const acc = data?.info.access;
   const accLabel = !acc?.active
-    ? acc?.reason === 'expired'
-      ? 'Expiré'
-      : acc?.reason === 'banned'
+    ? acc?.reason === 'banned'
       ? 'Banni'
+      : formation
+      ? 'Formation seule'
+      : acc?.reason === 'expired'
+      ? 'Expiré'
       : 'Aucun accès'
     : acc.reason === 'admin'
     ? 'Admin'
@@ -606,6 +650,114 @@ function ManuelsList({
         </div>
       ) : (
         <div className="card p-10 text-center text-sm text-muted">Aucun accès manuel ne correspond.</div>
+      )}
+    </>
+  );
+}
+
+/* ---------- Onglet Formation seule (espace /mes-cours) ---------- */
+function FormationList({
+  list,
+  onError,
+  onChange,
+}: {
+  list: AccesFormation[];
+  onError: (e: unknown) => void;
+  onChange: () => void;
+}) {
+  const [email, setEmail] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [info, setInfo] = useState<string | null>(null);
+
+  async function give() {
+    const v = email.trim().toLowerCase();
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v)) return onError(new Error('Adresse e-mail invalide.'));
+    setBusy(true);
+    try {
+      const res = await fetch('/api/admin/formation-access', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: v }),
+      });
+      const j = await res.json().catch(() => null);
+      if (!res.ok) throw new Error(j?.error ?? 'Échec de l’ajout.');
+      setInfo(
+        j?.already
+          ? `${v} a déjà l'accès à la formation — rien à modifier.`
+          : j?.hasFull
+          ? `Accès formation enregistré pour ${v}. Attention : cette adresse a aussi un accès au programme complet, c'est lui qui s'applique.`
+          : `Accès « formation seule » donné à ${v}.${j?.emailSent ? ' E-mail de bienvenue envoyé.' : " (E-mail de bienvenue non parti : préviens la personne.)"} Elle crée son compte sur /mes-cours.`
+      );
+      setTimeout(() => setInfo(null), 12000);
+      setEmail('');
+      onChange();
+    } catch (e) {
+      onError(e instanceof Error ? e : new Error('Échec de l’ajout.'));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function revoke(v: string) {
+    if (!confirm(`Retirer l'accès à la formation de ${v} ?`)) return;
+    const { error } = await supabase.from('formation_grants').delete().eq('email', v);
+    if (error) return onError(new Error(error.message));
+    onChange();
+  }
+
+  return (
+    <>
+      <div className="card mb-4 p-4">
+        <p className="font-semibold text-ink">Donner l&apos;accès à la formation seule</p>
+        <p className="mb-3 mt-0.5 text-xs leading-relaxed text-muted">
+          La personne n&apos;aura <b>que</b> les cours, le tableau de bord, l&apos;objectif, le Super Coach Roméo,
+          AI Post Maker et les opportunités de missions — <b>sans</b> les lives, le suivi hebdomadaire, la
+          communauté ni les coachs. Elle se connecte sur sa page à part :{' '}
+          <b className="text-ink">lecoledesfreelances.com/mes-cours</b>.
+        </p>
+        <div className="flex flex-col gap-2 sm:flex-row">
+          <input
+            type="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            onKeyDown={(e) => e.key === 'Enter' && give()}
+            className="input sm:max-w-sm"
+            placeholder="email@exemple.com"
+          />
+          <button onClick={give} disabled={busy || !email.trim()} className="btn-primary disabled:opacity-60">
+            <IconPlus width={17} height={17} /> {busy ? 'Ajout…' : "Donner l'accès"}
+          </button>
+        </div>
+        {info && <p className="mt-3 rounded-lg bg-black/[0.04] px-3 py-2 text-sm text-ink">{info}</p>}
+      </div>
+
+      {list.length ? (
+        <div className="card divide-y divide-line overflow-hidden">
+          {list.map((f) => (
+            <div key={f.email} className="flex flex-wrap items-center gap-x-3 gap-y-1.5 p-4">
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-sm font-semibold text-ink">{f.email}</p>
+                <p className="text-xs text-muted">
+                  {f.source === 'chariow'
+                    ? `Achat Chariow${f.amount ? ` · ${Number(f.amount).toLocaleString('fr-FR')} FCFA` : ''}`
+                    : 'Accès donné à la main'}{' '}
+                  · le {dateFr(f.created_at)}
+                </p>
+              </div>
+              <span className="chip border border-line bg-white text-ink">Formation seule</span>
+              <button
+                onClick={() => revoke(f.email)}
+                className="grid h-8 w-8 place-items-center rounded-lg text-muted hover:bg-red-50 hover:text-red-600"
+                aria-label="Retirer l'accès"
+                title="Retirer l'accès"
+              >
+                <IconX width={16} height={16} />
+              </button>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <div className="card p-10 text-center text-sm text-muted">Aucun accès « formation seule » pour le moment.</div>
       )}
     </>
   );

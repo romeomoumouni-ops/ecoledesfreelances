@@ -3,7 +3,7 @@ export const dynamic = 'force-dynamic';
 import Link from 'next/link';
 import { PageHeader, StatCard, CourseCard, EmptyState } from '@/components/UI';
 import { getCourses, getLiveSessions } from '@/lib/db';
-import { getCurrentProfile, getMyTaskKeys } from '@/lib/user';
+import { getCurrentProfile, getMyTaskKeys, getMySpace } from '@/lib/user';
 import { scoreFromKeys, OBJECTIVE_TARGET } from '@/lib/tasks';
 import { IconBook, IconLive, IconTarget, IconArrowRight } from '@/components/Icons';
 import IntroVideo from '@/components/IntroVideo';
@@ -11,13 +11,17 @@ import GiftSeat, { type GiftStatus } from '@/components/GiftSeat';
 import { createClient } from '@/lib/supabase/server';
 
 export default async function DashboardPage({ searchParams }: { searchParams?: { apercu?: string } }) {
-  const [profile, courses, lives, taskKeys, { data: giftRaw }] = await Promise.all([
+  const [profile, courses, lives, taskKeys, { data: giftRaw }, space] = await Promise.all([
     getCurrentProfile(),
     getCourses(),
     getLiveSessions(),
     getMyTaskKeys(),
     createClient().rpc('my_gift_status'),
+    getMySpace(),
   ]);
+  // Espace « formation seule » : ni lives, ni place offerte, ni vidéo de
+  // présentation de l'accompagnement.
+  const formationOnly = space === 'formation' && !profile?.is_admin;
 
   const firstName = (profile?.full_name || 'Membre').split(' ')[0];
   const score = scoreFromKeys(taskKeys);
@@ -36,23 +40,29 @@ export default async function DashboardPage({ searchParams }: { searchParams?: {
     <>
       <PageHeader
         title={`Bonjour, ${firstName} 👋`}
-        subtitle="Voici un aperçu de ton programme."
+        subtitle={formationOnly ? 'Voici un aperçu de ta formation.' : 'Voici un aperçu de ton programme.'}
       />
 
       {/* Bonus « paiement en une fois » : place à offrir — tout en haut, bien visible */}
-      <GiftSeat key={searchParams?.apercu ?? ''} initial={gift} apercu={searchParams?.apercu === 'place-donnee'} />
+      {!formationOnly && (
+        <GiftSeat key={searchParams?.apercu ?? ''} initial={gift} apercu={searchParams?.apercu === 'place-donnee'} />
+      )}
 
       {/* Statistiques réelles */}
-      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">
-        <StatCard label="Cours du programme" value={String(courses.length)} Icon={IconBook} note="Cours disponibles dans ton programme." />
-        <StatCard label="Sessions live" value={String(lives.length)} Icon={IconLive} note="Coachings de groupe programmés." />
+      <div className={`grid grid-cols-2 gap-3 sm:gap-4 ${formationOnly ? '' : 'lg:grid-cols-3'}`}>
+        <StatCard label={formationOnly ? 'Cours de la formation' : 'Cours du programme'} value={String(courses.length)} Icon={IconBook} note={formationOnly ? 'Cours disponibles dans ta formation.' : 'Cours disponibles dans ton programme.'} />
+        {!formationOnly && (
+          <StatCard label="Sessions live" value={String(lives.length)} Icon={IconLive} note="Coachings de groupe programmés." />
+        )}
         <StatCard label="Objectif" value={`${percent}%`} Icon={IconTarget} note="Ta progression vers l'objectif (score sur 100)." />
       </div>
 
-      {/* Vidéo de présentation de la plateforme */}
-      <div className="mt-6">
-        <IntroVideo />
-      </div>
+      {/* Vidéo de présentation de la plateforme (elle présente l'accompagnement) */}
+      {!formationOnly && (
+        <div className="mt-6">
+          <IntroVideo />
+        </div>
+      )}
 
       <div className="mt-6 grid gap-6 lg:grid-cols-3">
         {/* Colonne principale */}
@@ -76,7 +86,7 @@ export default async function DashboardPage({ searchParams }: { searchParams?: {
               <EmptyState
                 Icon={IconBook}
                 title="Aucun cours pour l'instant"
-                text="Les cours de ton programme apparaîtront ici dès qu'ils seront publiés."
+                text={formationOnly ? "Les cours de ta formation apparaîtront ici dès qu'ils seront publiés." : "Les cours de ton programme apparaîtront ici dès qu'ils seront publiés."}
               />
             )}
           </div>

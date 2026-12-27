@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient as createSupabaseClient } from '@supabase/supabase-js';
-import { sendWelcomeEmail, sendCoachRechargeEmail, sendPostMakerEmail } from '@/lib/email';
+import { sendWelcomeEmail, sendCoachRechargeEmail, sendPostMakerEmail, sendFormationWelcomeEmail } from '@/lib/email';
 import { parseGhostUserId, parseJoinToken } from '@/lib/ghost-email';
 
 export const dynamic = 'force-dynamic';
@@ -43,8 +43,20 @@ function postMakerProducts(): Set<string> {
   if (process.env.POST_MAKER_PRODUCT) s.add(process.env.POST_MAKER_PRODUCT);
   return s;
 }
+// Formation seule (cours sans accompagnement, espace /mes-cours). Aucun produit
+// Chariow n'existe encore : ajouter son identifiant ici (ou dans la variable
+// FORMATION_PRODUCT, plusieurs séparés par des virgules) le jour où il est créé,
+// et l'ajouter au Pulse. Tant que la liste est vide, rien ne change.
+const FORMATION_PRODUCTS: string[] = [];
+function formationProducts(): Set<string> {
+  const s = new Set(FORMATION_PRODUCTS);
+  for (const p of (process.env.FORMATION_PRODUCT ?? '').split(',')) {
+    if (p.trim()) s.add(p.trim());
+  }
+  return s;
+}
 function allProducts(): Set<string> {
-  return new Set([...ACCESS_PRODUCTS, ...coachProducts(), ...postMakerProducts()]);
+  return new Set([...ACCESS_PRODUCTS, ...coachProducts(), ...postMakerProducts(), ...formationProducts()]);
 }
 
 function apiKeys(): string[] {
@@ -182,7 +194,17 @@ export async function POST(req: NextRequest) {
 
   // Routage selon le produit : abonnement AI Post Maker, recharge de questions, ou accès plateforme
   const { data, error } =
-    postMakerProducts().has(verified.productId)
+    formationProducts().has(verified.productId)
+      ? await supabase.rpc('chariow_grant_formation', {
+          p_secret: process.env.CHARIOW_GRANT_SECRET,
+          p_email: effectiveEmail,
+          p_sale_id: saleId,
+          p_amount: verified.amount,
+          p_product: verified.productId,
+          p_name: verified.name,
+          p_phone: verified.phone,
+        })
+      : postMakerProducts().has(verified.productId)
       ? await supabase.rpc('chariow_grant_post_maker', {
           p_secret: process.env.CHARIOW_GRANT_SECRET,
           p_email: effectiveEmail,
@@ -216,9 +238,15 @@ export async function POST(req: NextRequest) {
   }
 
   // Nos e-mails de confirmation (Chariow n'envoie plus les siens grâce à l'adresse fantôme).
-  const r = data as { status?: string; payments_count?: number; valid_until?: string; allowance?: number } | null;
+  const r = data as {
+    status?: string; payments_count?: number; valid_until?: string; allowance?: number;
+    first?: boolean; has_account?: boolean;
+  } | null;
   if (r?.status === 'granted') {
-    if (postMakerProducts().has(verified.productId)) {
+    if (formationProducts().has(verified.productId)) {
+      // Formation seule : bienvenue + consignes vers /mes-cours (1er achat seulement).
+      if (r.first !== false) await sendFormationWelcomeEmail(effectiveEmail, r.has_account === true);
+    } else if (postMakerProducts().has(verified.productId)) {
       await sendPostMakerEmail(effectiveEmail, r.valid_until ?? null);
     } else if (coachProducts().has(verified.productId)) {
       await sendCoachRechargeEmail(effectiveEmail, r.allowance ?? 15);

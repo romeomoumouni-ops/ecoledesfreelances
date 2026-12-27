@@ -1,11 +1,18 @@
 'use client';
 
 import { useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import { IconArrowRight, IconEye, IconEyeOff, IconShield } from '@/components/Icons';
 
-export default function AuthForm() {
+/**
+ * `space="formation"` = page de connexion à part de l'espace « formation seule »
+ * (/mes-cours) : mêmes champs, mais l'adresse doit être celle d'un achat de la
+ * formation (ou d'un accès complet).
+ */
+export default function AuthForm({ space }: { space?: 'formation' } = {}) {
+  const formation = space === 'formation';
   const router = useRouter();
   const [supabase] = useState(() => createClient());
 
@@ -15,6 +22,8 @@ export default function AuthForm() {
   const [loading, setLoading] = useState<false | 'login' | 'signup'>(false);
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  // Adresse « formation seule » saisie sur la page principale → on indique la bonne page.
+  const [formationHint, setFormationHint] = useState(false);
 
   // Étape double authentification (2FA) : demandée après le mot de passe si activée
   const [mfa, setMfa] = useState<{ factorId: string; challengeId: string } | null>(null);
@@ -56,6 +65,7 @@ export default function AuthForm() {
     e.preventDefault();
     setError(null);
     setMessage(null);
+    setFormationHint(false);
     if (!validate()) return;
     setLoading('login');
     try {
@@ -96,6 +106,7 @@ export default function AuthForm() {
   async function handleSignup() {
     setError(null);
     setMessage(null);
+    setFormationHint(false);
     if (!validate()) return;
     if (password.length < 8) {
       setError('Le mot de passe doit contenir au moins 8 caractères.');
@@ -103,16 +114,34 @@ export default function AuthForm() {
     }
     setLoading('signup');
     try {
-      // Garde-fou : e-mail autorisé ? (admin / autorisé manuellement / acheteur)
-      const { data: allowed, error: rpcError } = await supabase.rpc('is_email_allowed', {
-        p_email: email,
-      });
-      if (rpcError) throw rpcError;
-      if (allowed === false) {
-        setError(
-          "Cet e-mail n'est pas encore autorisé. Utilisez l'adresse liée à votre paiement."
-        );
-        return;
+      if (formation) {
+        // Espace formation : l'adresse doit avoir acheté la formation (ou le programme complet).
+        const { data: sp, error: spError } = await supabase.rpc('email_space', { p_email: email });
+        if (spError) throw spError;
+        if (sp !== 'formation' && sp !== 'full') {
+          setError(
+            "Cet e-mail n'est pas encore autorisé. Utilisez l'adresse liée à votre achat de la formation."
+          );
+          return;
+        }
+      } else {
+        // Garde-fou : e-mail autorisé ? (admin / autorisé manuellement / acheteur)
+        const { data: allowed, error: rpcError } = await supabase.rpc('is_email_allowed', {
+          p_email: email,
+        });
+        if (rpcError) throw rpcError;
+        if (allowed === false) {
+          // A-t-il acheté la formation seule ? Alors sa page est /mes-cours.
+          const { data: sp } = await supabase.rpc('email_space', { p_email: email });
+          if (sp === 'formation') {
+            setFormationHint(true);
+            return;
+          }
+          setError(
+            "Cet e-mail n'est pas encore autorisé. Utilisez l'adresse liée à votre paiement."
+          );
+          return;
+        }
       }
 
       const { data, error: signErr } = await supabase.auth.signUp({ email, password });
@@ -179,6 +208,11 @@ export default function AuthForm() {
 
   return (
     <div className="w-full">
+      {formation && (
+        <span className="mb-3 inline-flex items-center rounded-full bg-black/[0.06] px-3 py-1 text-[11px] font-bold uppercase tracking-wide text-ink">
+          Mes cours — espace formation
+        </span>
+      )}
       <h1 className="text-2xl font-bold tracking-tight text-ink">Content de vous voir</h1>
 
       {/* Alerte impossible à manquer : utiliser le mail d'achat */}
@@ -188,7 +222,8 @@ export default function AuthForm() {
         </span>
         <p className="text-sm leading-relaxed text-amber-900">
           <b className="font-extrabold uppercase tracking-wide">Important</b> — créez votre compte
-          ou connectez-vous avec <b>le mail que vous avez utilisé pour acheter le programme</b>.
+          ou connectez-vous avec{' '}
+          <b>le mail que vous avez utilisé pour acheter {formation ? 'la formation' : 'le programme'}</b>.
         </p>
       </div>
 
@@ -238,6 +273,14 @@ export default function AuthForm() {
         </div>
 
         {error && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-600">{error}</p>}
+        {formationHint && (
+          <p className="rounded-lg bg-amber-50 px-3 py-2.5 text-sm leading-relaxed text-amber-900">
+            Cette adresse donne accès à l&apos;espace <b>Mes cours</b> (formation).{' '}
+            <Link href="/mes-cours" className="font-bold underline">
+              Créez votre compte sur la page Mes cours →
+            </Link>
+          </p>
+        )}
         {message && (
           <p className="rounded-lg bg-black/[0.04] px-3 py-2 text-sm text-ink">{message}</p>
         )}

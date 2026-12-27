@@ -3,8 +3,33 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { IconChevronDown, IconChat } from '@/components/Icons';
+import { useFormationOnly } from '@/components/SpaceContext';
 
-const faqs = [
+// Questions qui ne concernent que le programme AVEC accompagnement.
+const ACCOMPAGNEMENT = [
+  'Le programme est-il complet dès le départ ?',
+  'À quoi sert le suivi hebdomadaire ?',
+  'Comment participer aux sessions live ?',
+  'Comment contacter un coach ?',
+];
+
+// Questions propres à l'espace « formation seule ».
+const faqsFormation = [
+  {
+    q: 'Que contient ma formation ?',
+    a: 'Votre accès couvre tous les cours en vidéo, votre tableau de bord, l’Objectif, le Super Coach Roméo, AI Post Maker et les opportunités de missions. Vous avancez à votre rythme.',
+  },
+  {
+    q: 'À quoi sert le Super Coach Roméo ?',
+    a: "C'est une IA entraînée sur les méthodes de Roméo : posez-lui vos questions sur les cours, la prospection ou votre objectif, elle répond tout de suite, 24h/24. Vous avez 15 questions gratuites.",
+  },
+  {
+    q: 'Où trouver des missions ?',
+    a: "L'onglet « Opportunités de missions hors plateforme » rassemble chaque jour des missions freelance ouvertes sur d'autres sites, triées par métier.",
+  },
+];
+
+const faqsAll = [
   {
     q: 'Comment accéder à mes cours ?',
     a: 'Rendez-vous dans « Mes cours à suivre » depuis le menu. Cliquez sur un cours pour ouvrir ses chapitres : la vidéo reprend automatiquement là où vous vous étiez arrêté.',
@@ -33,6 +58,11 @@ const faqs = [
 
 export default function AidePage() {
   const [open, setOpen] = useState<number | null>(0);
+  // Espace « formation seule » : ni suivi, ni lives, ni coachs.
+  const formationOnly = useFormationOnly();
+  const faqs = formationOnly
+    ? [...faqsAll.filter((f) => !ACCOMPAGNEMENT.includes(f.q)), ...faqsFormation]
+    : faqsAll;
 
   return (
     <div className="mx-auto max-w-2xl">
@@ -58,6 +88,7 @@ export default function AidePage() {
         ))}
       </div>
 
+      {!formationOnly && (
       <div className="card mt-6 flex flex-col items-center gap-4 p-6 text-center sm:flex-row sm:text-left">
         <span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-black/[0.04] text-ink">
           <IconChat width={22} height={22} />
@@ -70,6 +101,7 @@ export default function AidePage() {
           Contacter les coachs
         </Link>
       </div>
+      )}
     </div>
   );
 }

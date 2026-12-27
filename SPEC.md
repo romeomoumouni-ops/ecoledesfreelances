@@ -230,3 +230,18 @@ Côté admin : **Admin → Messages** = un onglet par coach, conversations par
 - Aide refondue (FAQ à jour), topbar sans recherche/cloche décoratives, fiche
   cours avec programme réel, stat « Objectif % » au tableau de bord,
   placeholder `/lecon` supprimé.
+
+## 11. Espace « formation seule » — /mes-cours (27 décembre 2026)
+
+Offre **sans accompagnement** : la personne achète uniquement la formation.
+
+- **Ce qu'elle a** : Tableau de bord, Mes cours à suivre (+ lecteur `/cours/[id]`), Objectif, Super Coach Roméo, AI Post Maker (toujours payant à part), Opportunités de missions, Paramètres, Aide.
+- **Ce qu'elle n'a pas** : Live & Replay, Suivi hebdomadaire, Communauté, témoignages, « Contacter les coachs », notifications, devoirs, questionnaire d'accueil, place offerte, vidéo de présentation.
+- **Connexion à part** : `/mes-cours` (`app/mes-cours/`, `AuthForm space="formation"`). Sur `/connexion`, une adresse « formation seule » qui tente de créer un compte est renvoyée vers `/mes-cours`. Un compte formation qui se connecte ailleurs n'obtient de toute façon que son espace réduit : c'est le **droit du compte** qui décide, pas la page.
+- **Base** : tables `formation_grants` (un accès par e-mail) et `formation_payments` (ventes Chariow), volontairement **hors `access_grants`** → aucune fonction d'accès existante modifiée, et tout ce qui ne connaît pas cet espace reste fermé. RPC : `get_my_space()` (enveloppe `get_my_access()` ; l'accès complet l'emporte toujours), `email_space(email)`, `admin_formation_grant(email)`, `chariow_grant_formation(...)`, `formation_only_emails()` / `cron_formation_only_emails(secret)`.
+- **Blocage** : `middleware.ts` — liste blanche `FORMATION_PATHS` (`lib/space.ts`) ; toute autre page renvoie au tableau de bord avant tout rendu. Le mémo signé `edf_acc` porte l'espace (`f` complet / `c` formation). Cookie `edf_esp` = renvoie une session expirée vers `/mes-cours`.
+- **Interface** : `formationOnly` passé par `app/(app)/layout.tsx` → `AppShell` → `Sidebar` / `Topbar` ; hook `useFormationOnly()` (`components/SpaceContext.tsx`) pour l'Aide et le Super Coach.
+- **Admin** : Utilisateurs → onglet « Formation seule » (donner / retirer un accès, e-mail de bienvenue `sendFormationWelcomeEmail`). Route `/api/admin/formation-access`.
+- **Paiement Chariow** : prêt mais **aucun produit branché**. Le jour où le produit existe : ajouter son identifiant dans `FORMATION_PRODUCTS` (`app/api/webhooks/chariow/route.ts`) et l'ajouter au Pulse.
+- **E-mails collectifs** (messagerie admin, boost du lundi) : les comptes « formation seule » en sont exclus.
+- **Passage à l'accompagnement** : dès qu'un accès complet existe pour la même adresse, le compte bascule tout seul sur la plateforme complète (même identifiant).

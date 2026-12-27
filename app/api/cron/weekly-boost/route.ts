@@ -157,7 +157,12 @@ export async function GET(req: NextRequest) {
   });
   if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
 
-  const emails = (data as string[] | null) ?? [];
+  // Les comptes « formation seule » n'ont pas la communauté : on ne leur envoie pas ce rappel.
+  const { data: fo } = await supabase.rpc('cron_formation_only_emails', {
+    p_secret: process.env.CHARIOW_GRANT_SECRET,
+  });
+  const formationOnly = new Set((fo as string[] | null) ?? []);
+  const emails = ((data as string[] | null) ?? []).filter((e) => !formationOnly.has(e));
   if (!emails.length) return NextResponse.json({ ok: true, sent: 0, note: 'aucun destinataire' });
 
   const r = await sendBroadcastBatch(emails, pick.subject, pick.body, html);

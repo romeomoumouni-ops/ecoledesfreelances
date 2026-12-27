@@ -64,6 +64,21 @@ export const getCurrentProfile = cache(async (): Promise<Profile | null> => {
   };
 });
 
+/**
+ * Espace du compte connecté : 'full' (programme avec accompagnement),
+ * 'formation' (cours seuls, acheté sans accompagnement) ou null (aucun accès).
+ * Une seule lecture par requête.
+ */
+export const getMySpace = cache(async (): Promise<'full' | 'formation' | null> => {
+  const supabase = createClient();
+  const sp = await supabase.rpc('get_my_space');
+  // Filet de sécurité : si cet appel échoue, on retombe sur l'accès complet seul.
+  const data = sp.error ? (await supabase.rpc('get_my_access')).data : sp.data;
+  const a = (data ?? null) as { active?: boolean; space?: string } | null;
+  if (a?.active !== true) return null;
+  return a.space === 'formation' ? 'formation' : 'full';
+});
+
 /** Clés des tâches d'objectif complétées par l'utilisateur connecté. */
 export async function getMyTaskKeys(): Promise<string[]> {
   const user = await getAuthUser();

@@ -45,7 +45,12 @@ async function recipients(): Promise<{ id: string; email: string | null; is_admi
     }
     if (rows.length < PAGE) break;
   }
-  return list;
+  // Les comptes « formation seule » (cours sans accompagnement) ne reçoivent pas
+  // les messages du programme : ils n'ont ni lives, ni communauté, ni messagerie.
+  const { data: fo } = await supabase.rpc('formation_only_emails');
+  const formationOnly = new Set(((fo as string[] | null) ?? []).map((e) => e.toLowerCase()));
+  if (!formationOnly.size) return list;
+  return list.filter((r) => !r.email || !formationOnly.has(r.email.toLowerCase()));
 }
 
 /** E-mails de TOUS les destinataires (élèves + admins), dédupliqués. */

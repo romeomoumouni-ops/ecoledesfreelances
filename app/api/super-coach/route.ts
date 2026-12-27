@@ -34,7 +34,7 @@ function hasClaudeKey(): boolean {
 
 /* ------------------------- Mode gratuit (local) ------------------------- */
 
-const FALLBACK =
+const FALLBACK_FULL =
   "Bonne question — mais elle mérite une **réponse personnalisée d'un humain** ! 👇\n\n" +
   "• Écris à ton chargé de suivi dans l'onglet **Suivi hebdomadaire** (réponse sous 3 à 5 jours)\n" +
   '• Ou passe par **Contacter les coachs** dans le menu\n\n' +
@@ -62,11 +62,19 @@ function smalltalk(message: string, firstName: string): string | null {
   return null;
 }
 
+// Espace « formation seule » : pas de coachs ni de suivi à qui renvoyer.
+const FALLBACK_FORMATION =
+  "Bonne question — je n'ai pas encore de réponse précise là-dessus. 👇\n\n" +
+  'Reformule avec des mots-clés plus précis (ex. « prospection », « Comeup », « portfolio ») : je fouille dans les méthodes de Roméo.\n\n' +
+  'Tu peux aussi revoir le cours concerné dans **Mes cours à suivre**.';
+
 async function localAnswer(
   supabase: ReturnType<typeof createClient>,
   message: string,
-  firstName: string
+  firstName: string,
+  formationOnly = false
 ): Promise<string> {
+  const FALLBACK = formationOnly ? FALLBACK_FORMATION : FALLBACK_FULL;
   const small = smalltalk(message, firstName);
   if (small) return small;
 
@@ -119,7 +127,16 @@ Règles :
   hebdomadaire » ou « Contacter les coachs ».
 - Sois honnête quand tu ne sais pas. N'invente jamais de chiffres sur l'école.`;
 
-async function platformContext(supabase: ReturnType<typeof createClient>): Promise<string> {
+// Consigne ajoutée pour un élève « formation seule » (cours achetés sans accompagnement).
+const FORMATION_RULES = `IMPORTANT — CET ÉLÈVE A L'ESPACE « FORMATION SEULE » : il a acheté les cours sans
+l'accompagnement. Il n'a PAS accès aux onglets « Live », « Suivi hebdomadaire », « Communauté »,
+« Résultats et témoignages » ni « Contacter les coachs ». Ne le renvoie JAMAIS vers ces onglets
+ni vers un coach ou un chargé de suivi. Ses onglets : « Tableau de bord », « Mes cours à suivre »,
+« Objectif », « Super Coach Roméo » (toi), « AI Post Maker », « Opportunités de missions hors
+plateforme ». Pour une question personnelle (paiement, accès), dis-lui de répondre à l'e-mail
+reçu au moment de son achat.`;
+
+async function platformContext(supabase: ReturnType<typeof createClient>, formationOnly = false): Promise<string> {
   const [{ data: courses }, { data: modules }, { data: chapters }] = await Promise.all([
     supabase.from('courses').select('id, title, description').order('sort'),
     supabase.from('modules').select('course_id, title').order('position'),
@@ -132,6 +149,13 @@ async function platformContext(supabase: ReturnType<typeof createClient>): Promi
     if (mods.length) lines.push(`  Modules : ${mods.join(' · ')}`);
     const chs = (chapters ?? []).filter((ch) => ch.course_id === c.id).map((ch) => ch.title);
     if (chs.length) lines.push(`  Chapitres : ${chs.slice(0, 30).join(' · ')}`);
+  }
+  if (formationOnly) {
+    lines.push(
+      "\nFONCTIONNEMENT DE L'ESPACE FORMATION : « Mes cours à suivre » (vidéos, quiz, commentaires), " +
+        '« Objectif » (100 points de tâches), « AI Post Maker », « Opportunités de missions hors plateforme ».'
+    );
+    return lines.join('\n');
   }
   lines.push(
     "\nFONCTIONNEMENT DE LA PLATEFORME : « Mes cours à suivre » (vidéos, quiz, commentaires), " +
@@ -152,10 +176,15 @@ export async function POST(req: NextRequest) {
   } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ error: 'Non connecté.' }, { status: 401 });
 
-  const { data: access } = await supabase.rpc('get_my_access');
-  if ((access as { active?: boolean } | null)?.active !== true) {
+  // Accès complet OU espace « formation seule » (le Super Coach en fait partie).
+  const sp = await supabase.rpc('get_my_space');
+  // Filet de sécurité : si cet appel échoue, on retombe sur l'accès complet seul.
+  const access = sp.error ? (await supabase.rpc('get_my_access')).data : sp.data;
+  const acc = access as { active?: boolean; space?: string } | null;
+  if (acc?.active !== true) {
     return NextResponse.json({ error: 'Accès inactif.' }, { status: 403 });
   }
+  const formationOnly = acc.space === 'formation';
 
   let body: { message?: string };
   try {
@@ -179,7 +208,11 @@ export async function POST(req: NextRequest) {
     .gte('created_at', today.toISOString());
   if ((count ?? 0) >= 100) {
     return NextResponse.json(
-      { error: 'Tu as atteint la limite de messages du jour. Reviens demain, ou écris à ton chargé de suivi.' },
+      {
+        error: formationOnly
+          ? 'Tu as atteint la limite de messages du jour. Reviens demain.'
+          : 'Tu as atteint la limite de messages du jour. Reviens demain, ou écris à ton chargé de suivi.',
+      },
       { status: 429 }
     );
   }
@@ -191,7 +224,7 @@ export async function POST(req: NextRequest) {
 
   /* ---- Mode gratuit ---- */
   if (!claude) {
-    const answer = await localAnswer(supabase, message, firstName);
+    const answer = await localAnswer(supabase, message, firstName, formationOnly);
     await supabase.from('super_coach_messages').insert({ user_id: user.id, role: 'assistant', content: answer });
     return new Response(answer, {
       headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' },
@@ -239,7 +272,7 @@ export async function POST(req: NextRequest) {
       .order('created_at', { ascending: false })
       .limit(HISTORY_TURNS),
     supabase.rpc('search_coach_knowledge', { p_query: message }),
-    platformContext(supabase),
+    platformContext(supabase, formationOnly),
   ]);
 
   const knowledgeText = Array.isArray(knowledge) && knowledge.length
@@ -272,7 +305,13 @@ export async function POST(req: NextRequest) {
           max_tokens: 1500,
           system: [
             { type: 'text', text: PERSONA, cache_control: { type: 'ephemeral' } },
-            { type: 'text', text: catalog + (knowledgeText ? `\n\n${knowledgeText}` : '') },
+            {
+              type: 'text',
+              text:
+                (formationOnly ? `${FORMATION_RULES}\n\n` : '') +
+                catalog +
+                (knowledgeText ? `\n\n${knowledgeText}` : ''),
+            },
           ],
           messages,
         });

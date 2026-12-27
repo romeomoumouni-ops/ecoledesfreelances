@@ -20,11 +20,13 @@ export default function Topbar({
   profile,
   contactUnread = 0,
   notifUnread = 0,
+  formationOnly = false,
 }: {
   onMenu?: () => void;
   profile: ShellProfile;
   contactUnread?: number;
   notifUnread?: number;
+  formationOnly?: boolean;
 }) {
   return (
     <header className="sticky top-0 z-30 flex h-16 items-center gap-2 border-b border-line bg-surface/80 px-4 backdrop-blur-xl sm:px-8">
@@ -37,6 +39,9 @@ export default function Topbar({
       </button>
 
       <div className="ml-auto flex items-center gap-1 sm:gap-1.5">
+        {/* Formation seule : ni notifications de la communauté, ni messagerie des coachs */}
+        {!formationOnly && (
+        <>
         {/* Notifications / messages de la plateforme (pastille non-lus en direct) */}
         <Link
           href="/notifications" prefetch={false}
@@ -66,6 +71,8 @@ export default function Topbar({
         </Link>
 
         <div className="mx-1 hidden h-6 w-px bg-line sm:block" />
+        </>
+        )}
 
         <Link
           href="/parametres" prefetch={false}

@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import Logo from './Logo';
+import { FORMATION_LOGIN, FORMATION_PATHS } from '@/lib/space';
 import {
   IconDashboard,
   IconBook,
@@ -38,6 +39,9 @@ const mainMenu: MenuItem[] = [
   // { href: '/coaching', label: 'Coaching avec Roméo', Icon: IconTrend }, // masqué temporairement — décommenter pour le remettre
 ];
 
+// Espace « formation seule » : uniquement les onglets de la liste blanche.
+const formationMenu = mainMenu.filter((m) => FORMATION_PATHS.includes(m.href));
+
 const settingMenu = [
   { href: '/parametres', label: 'Paramètres', Icon: IconSettings },
   { href: '/aide', label: 'Aide', Icon: IconHelp },
@@ -50,6 +54,7 @@ export default function Sidebar({
   contactUnread = 0,
   suiviUnread = 0,
   communauteUnread = 0,
+  formationOnly = false,
 }: {
   open?: boolean;
   onClose?: () => void;
@@ -57,6 +62,7 @@ export default function Sidebar({
   contactUnread?: number;
   suiviUnread?: number;
   communauteUnread?: number;
+  formationOnly?: boolean;
 }) {
   const pathname = usePathname();
   const router = useRouter();
@@ -64,7 +70,7 @@ export default function Sidebar({
   async function handleLogout() {
     const supabase = createClient();
     await supabase.auth.signOut();
-    router.replace('/connexion');
+    router.replace(formationOnly ? FORMATION_LOGIN : '/connexion');
     router.refresh();
   }
 
@@ -146,7 +152,7 @@ export default function Sidebar({
             Menu principal
           </p>
           <div className="flex flex-col gap-1">
-            {mainMenu.map((m) => (
+            {(formationOnly ? formationMenu : mainMenu).map((m) => (
               <Item key={m.href} {...m} />
             ))}
           </div>
@@ -175,6 +181,8 @@ export default function Sidebar({
               mt-auto = collé en bas quand il reste de la place (desktop),
               suit le défilement quand le menu est long (mobile) — jamais flottant. */}
           <div className="mt-auto pt-6">
+            {/* Messagerie des coachs : réservée au programme avec accompagnement */}
+            {!formationOnly && (
             <div className="rounded-xl border border-line bg-white p-3.5">
               <p className="text-sm font-semibold text-ink">Besoin d&apos;aide sur un sujet en particulier ?</p>
               <p className="mt-1 text-xs leading-relaxed text-muted">
@@ -196,6 +204,7 @@ export default function Sidebar({
                 )}
               </Link>
             </div>
+            )}
 
             <button
               onClick={handleLogout}

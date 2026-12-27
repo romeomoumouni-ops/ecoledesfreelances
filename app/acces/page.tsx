@@ -15,7 +15,9 @@ export default async function AccesPage() {
   if (!profile) redirect('/connexion');
 
   const supabase = createClient();
-  const { data: access } = await supabase.rpc('get_my_access');
+  // get_my_space = accès complet, ou à défaut espace « formation seule ».
+  const sp = await supabase.rpc('get_my_space');
+  const access = sp.error ? (await supabase.rpc('get_my_access')).data : sp.data;
   const a = (access ?? { active: false, reason: 'no_purchase' }) as {
     active: boolean;
     reason: string;

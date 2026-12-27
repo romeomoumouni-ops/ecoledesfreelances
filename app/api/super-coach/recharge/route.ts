@@ -26,7 +26,10 @@ export async function POST(req: NextRequest) {
   } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ error: 'Non connecté.' }, { status: 401 });
 
-  const { data: access } = await supabase.rpc('get_my_access');
+  // Accès complet OU espace « formation seule » (le Super Coach en fait partie).
+  const sp = await supabase.rpc('get_my_space');
+  // Filet de sécurité : si cet appel échoue, on retombe sur l'accès complet seul.
+  const access = sp.error ? (await supabase.rpc('get_my_access')).data : sp.data;
   if ((access as { active?: boolean } | null)?.active !== true) {
     return NextResponse.json({ error: 'Accès inactif.' }, { status: 403 });
   }
