@@ -255,3 +255,12 @@ Un admin a toujours l'accès complet : en se connectant sur `/mes-cours` il reto
 - Le cookie ne fait que restreindre : posé à la main par un élève, il lui retire des pages, il n'en ouvre aucune.
 - Correctif au passage : sur `/acces`, le mémo d'accès (10 min) n'est plus cru → plus de boucle de redirections quand un accès vient d'être retiré.
 
+## 12. Lien à 20 000 FCFA : 5 tranches pour les nouveaux acheteurs (28 décembre 2026)
+
+Demande de Roméo : `prd_mq2c4np5` donne un accès en **5 fois** (au lieu de 6) à ceux qui paient à partir du 28/12/2026, jusqu'à nouvel ordre.
+- `chariow_grant_access` : `v_total := 5` pour ce produit. Le plan reste nommé `'6x'` (nom du lien) ; c'est `access_grants.total_payments` qui porte le vrai nombre de tranches.
+- Les élèves déjà en 6 fois gardent 6 tranches : pour un paiement sur la même formule, la fonction se fie au `total_payments` de leur ligne.
+- Affichages : bandeau « Payer ma tranche » et écran de blocage lisent déjà `total_payments` ; admin (Paiements, Utilisateurs, Closer) affichent le bon nombre.
+- Non modifié : l'ajout manuel « Paiement en 6 fois » de l'admin (`admin_manual_grant`) reste à 6.
+- Pour arrêter : remettre `v_total := 6` dans `chariow_grant_access` (les acheteurs passés en 5 gardent 5).
+

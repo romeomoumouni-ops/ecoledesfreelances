@@ -20,7 +20,7 @@ const TABS: { key: PlanKey; label: string; sub: string }[] = [
   { key: '1x', label: '98 000 FCFA', sub: 'Paiement en 1 fois' },
   { key: '2x', label: '50 000 FCFA', sub: 'Paiement en 2 fois' },
   { key: '3x', label: '45 000 FCFA', sub: 'Paiement en 3 fois' },
-  { key: '6x', label: '20 000 FCFA', sub: 'Paiement en 6 fois' },
+  { key: '6x', label: '20 000 FCFA', sub: 'Paiement en 5 fois (6 pour les anciens)' },
 ];
 
 function initials(name: string) {

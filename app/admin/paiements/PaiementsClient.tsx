@@ -17,9 +17,16 @@ const PLAN_LABEL: Record<string, string> = {
   '1x': 'Paiement en 1 fois',
   '2x': 'Paiement en 2 fois',
   '3x': 'Paiement en 3 fois',
-  '6x': 'Paiement en 6 fois',
+  // Lien à 20 000 : 6 tranches pour les anciens, 5 pour les acheteurs depuis le 28/12/2026.
+  '6x': 'Paiement en 5 ou 6 fois',
   coach15: 'Recharges Super Coach',
 };
+
+// Libellé d'un élève : le lien à 20 000 s'affiche avec SON nombre de tranches.
+function planLabel(plan: string, total: number) {
+  if (plan === '6x') return `Paiement en ${total} fois`;
+  return PLAN_LABEL[plan] ?? plan;
+}
 
 const PRIX_200 = 200000;
 
@@ -453,7 +460,7 @@ export default function PaiementsClient({
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-semibold text-ink">{c.email}</p>
                     <p className="text-xs text-muted">
-                      {PLAN_LABEL[c.plan] ?? c.plan} · {Math.min(c.payments_count, c.total_payments)}/{c.total_payments} échéance(s) payée(s)
+                      {planLabel(c.plan, c.total_payments)} · {Math.min(c.payments_count, c.total_payments)}/{c.total_payments} échéance(s) payée(s)
                     </p>
                   </div>
                   <StatutChip c={c} now={now} />

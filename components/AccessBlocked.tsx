@@ -115,7 +115,7 @@ export default function AccessBlocked({ email, state }: { email: string; state: 
                   Paiement en 3 fois
                 </a>
                 <a href={PAY_LINKS['6x']} target="_blank" rel="noopener noreferrer" className="btn-outline w-full">
-                  Paiement en 6 fois
+                  Paiement en 5 fois
                 </a>
               </>
             )}

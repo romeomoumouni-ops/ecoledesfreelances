@@ -877,7 +877,7 @@ function AccesRow({
           <p className="truncate text-sm font-semibold text-ink">{a.email}</p>
         )}
         <p className="text-xs text-muted">
-          Paiement en {PLAN_LABEL[a.plan] ?? a.plan} · {Math.min(a.payments_count, a.total_payments)}/{a.total_payments} échéance(s)
+          Paiement en {a.plan === '6x' ? `${a.total_payments} fois` : PLAN_LABEL[a.plan] ?? a.plan} · {Math.min(a.payments_count, a.total_payments)}/{a.total_payments} échéance(s)
         </p>
       </div>
       <StatutChip a={a} />
